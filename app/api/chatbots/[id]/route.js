@@ -5,7 +5,7 @@ export async function PUT(request, { params }) {
   if (!checkAuth(request)) return Response.json({ error: 'Non autorisé.' }, { status: 401 });
   try {
     const { id } = await params;
-    const { name, url = '', subscription_start, subscription_end = null, monthly_price = 0, payment_type = 'monthly' } = await request.json();
+    const { name, url = '', github_url = '', subscription_start, subscription_end = null, monthly_price = 0, payment_type = 'monthly' } = await request.json();
     if (!name?.trim() || !subscription_start) {
       return Response.json({ error: 'Nom et date de début requis.' }, { status: 400 });
     }
@@ -13,7 +13,7 @@ export async function PUT(request, { params }) {
     const ptype = validTypes.includes(payment_type) ? payment_type : 'monthly';
     const [chatbot] = await sql`
       UPDATE chatbots
-      SET name = ${name.trim()}, url = ${url.trim()},
+      SET name = ${name.trim()}, url = ${url.trim()}, github_url = ${github_url.trim()},
           subscription_start = ${subscription_start}, subscription_end = ${subscription_end},
           monthly_price = ${monthly_price}, payment_type = ${ptype}, updated_at = NOW()
       WHERE id = ${id}

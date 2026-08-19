@@ -35,6 +35,7 @@ function EditIcon()  { return <svg viewBox="0 0 24 24" fill="none" stroke="curre
 function TrashIcon() { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="w-4 h-4"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>; }
 function PlusIcon()  { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="w-4 h-4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>; }
 function LinkIcon()  { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="w-3.5 h-3.5"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>; }
+function GithubIcon() { return <svg viewBox="0 0 24 24" fill="currentColor" className="w-3.5 h-3.5"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.79-.25.79-.55 0-.27-.01-1.16-.02-2.11-3.2.7-3.88-1.36-3.88-1.36-.52-1.34-1.28-1.7-1.28-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.74 0c2.19-1.49 3.15-1.18 3.15-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .3.21.66.8.55A11.5 11.5 0 0 0 23.5 12c0-6.35-5.15-11.5-11.5-11.5Z"/></svg>; }
 function CashIcon()  { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="w-4 h-4"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>; }
 
 export default function ClientDetailPage({ params }) {
@@ -54,14 +55,14 @@ export default function ClientDetailPage({ params }) {
 
   const [chatbotModal,       setChatbotModal]       = useState(false);
   const [editingChatbot,     setEditingChatbot]     = useState(null);
-  const [chatbotForm,        setChatbotForm]        = useState({ name:'', url:'', subscription_start:'', subscription_end:'', monthly_price:'', payment_type:'monthly' });
+  const [chatbotForm,        setChatbotForm]        = useState({ name:'', url:'', github_url:'', subscription_start:'', subscription_end:'', monthly_price:'', payment_type:'monthly' });
   const [deleteChatbotConfirm,setDeleteChatbotConfirm] = useState(null);
 
   const [payModal, setPayModal] = useState(null); // { cb, year, month }
   const [payForm,  setPayForm]  = useState({ price:'', amount:'', description:'' });
   const [deletePaymentConfirm, setDeletePaymentConfirm] = useState(null);
   const [cashModal,     setCashModal]     = useState(null);
-  const [cashForm,      setCashForm]      = useState({ amount:'', description:'', paid_at:'' });
+  const [cashForm,      setCashForm]      = useState({ price:'', amount:'', description:'', paid_at:'' });
   const [deleteCashConfirm, setDeleteCashConfirm] = useState(null);
 
   const [saving,     setSaving]     = useState(false);
@@ -110,8 +111,8 @@ export default function ClientDetailPage({ params }) {
   const deleteClient = async () => { await fetch(`/api/clients/${id}`,{method:'DELETE'}); router.push('/clients'); };
 
   /* Chatbots */
-  const openAddChatbot  = () => { setEditingChatbot(null); setChatbotForm({name:'',url:'',subscription_start:new Date().toISOString().split('T')[0],subscription_end:'',monthly_price:'',payment_type:'monthly'}); setChatbotModal(true); };
-  const openEditChatbot = cb => { setEditingChatbot(cb); setChatbotForm({name:cb.name,url:cb.url??'',subscription_start:cb.subscription_start?.split('T')[0]??'',subscription_end:cb.subscription_end?.split('T')[0]??'',monthly_price:cb.monthly_price??'',payment_type:cb.payment_type??'monthly'}); setChatbotModal(true); };
+  const openAddChatbot  = () => { setEditingChatbot(null); setChatbotForm({name:'',url:'',github_url:'',subscription_start:new Date().toISOString().split('T')[0],subscription_end:'',monthly_price:'',payment_type:'monthly'}); setChatbotModal(true); };
+  const openEditChatbot = cb => { setEditingChatbot(cb); setChatbotForm({name:cb.name,url:cb.url??'',github_url:cb.github_url??'',subscription_start:cb.subscription_start?.split('T')[0]??'',subscription_end:cb.subscription_end?.split('T')[0]??'',monthly_price:cb.monthly_price??'',payment_type:cb.payment_type??'monthly'}); setChatbotModal(true); };
   const saveChatbot = async e => {
     e.preventDefault(); setSaving(true);
     const body = { ...chatbotForm, client_id:Number(id), subscription_end:chatbotForm.subscription_end||null, monthly_price:chatbotForm.monthly_price?Number(chatbotForm.monthly_price):0, payment_type:chatbotForm.payment_type };
@@ -137,7 +138,7 @@ export default function ClientDetailPage({ params }) {
     const newPrice = Number(payForm.price)||0;
     if (newPrice !== Number(cb.monthly_price)) {
       await fetch(`/api/chatbots/${cb.id}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-        name: cb.name, url: cb.url??'',
+        name: cb.name, url: cb.url??'', github_url: cb.github_url??'',
         subscription_start: cb.subscription_start?.split('T')[0]??cb.subscription_start,
         subscription_end: cb.subscription_end?.split('T')[0]??null,
         monthly_price: newPrice, payment_type: cb.payment_type,
@@ -168,16 +169,50 @@ export default function ClientDetailPage({ params }) {
   };
 
   /* Paiements cash */
-  const openCashModal = cb => { setCashForm({amount:'',description:'',paid_at:new Date().toISOString().split('T')[0]}); setCashModal(cb); };
-  const saveCashPayment = async e => {
-    e.preventDefault(); setSaving(true);
-    await fetch(`/api/chatbots/${cashModal.id}/cash-payments`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cashForm)});
-    setCashModal(null); setSaving(false); fetchData();
+  const cashTotal = cb => (cb.cash_payments??[]).reduce((s,p)=>s+Number(p.amount),0);
+
+  const openCashModal = cb => {
+    setCashForm({ price: cb.monthly_price??'', amount:'', description:'', paid_at:new Date().toISOString().split('T')[0] });
+    setCashModal(cb);
   };
+
+  const saveCashPayment = async e => {
+    e.preventDefault();
+    setSaving(true);
+    const cb = cashModal;
+    if (cb.payment_type !== 'monthly') {
+      const newPrice = Number(cashForm.price)||0;
+      if (newPrice !== Number(cb.monthly_price)) {
+        await fetch(`/api/chatbots/${cb.id}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+          name: cb.name, url: cb.url??'', github_url: cb.github_url??'',
+          subscription_start: cb.subscription_start?.split('T')[0]??cb.subscription_start,
+          subscription_end: cb.subscription_end?.split('T')[0]??null,
+          monthly_price: newPrice, payment_type: cb.payment_type,
+        })});
+      }
+    }
+    const amt = Number(cashForm.amount)||0;
+    if (amt>0) {
+      await fetch(`/api/chatbots/${cb.id}/cash-payments`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+        amount:amt, description:cashForm.description, paid_at:cashForm.paid_at,
+      })});
+    }
+    const data = await fetchData();
+    setSaving(false);
+    const updatedCb = data?.chatbots?.find(c=>c.id===cb.id);
+    if (updatedCb) {
+      setCashModal(m => (m && m.id===cb.id) ? updatedCb : m);
+      setCashForm(f => ({ ...f, price: updatedCb.monthly_price??'', amount:'', description:'' }));
+    }
+  };
+
   const deleteCashPayment = async () => {
     const {cbId,cashId} = deleteCashConfirm;
+    setDeleteCashConfirm(null);
     await fetch(`/api/chatbots/${cbId}/cash-payments?cash_id=${cashId}`,{method:'DELETE'});
-    setDeleteCashConfirm(null); fetchData();
+    const data = await fetchData();
+    const updatedCb = data?.chatbots?.find(c=>c.id===cbId);
+    if (updatedCb) setCashModal(m => (m && m.id===cbId) ? updatedCb : m);
   };
 
   const now = new Date();
@@ -188,7 +223,7 @@ export default function ClientDetailPage({ params }) {
   if (loading) return (
     <div className="flex min-h-screen" style={{background:'#f1f5f9'}}>
       <Sidebar/>
-      <main className="flex-1" style={{marginLeft:'240px',padding:'32px 24px'}}>
+      <main className="flex-1 md:ml-60 pt-14 pb-20 md:pt-0 md:pb-0" style={{padding:'32px 16px'}}>
         <div className="space-y-4">{[1,2,3].map(i=><div key={i} className="h-32 rounded-2xl animate-pulse" style={{background:'#e2e8f0'}}/>)}</div>
       </main>
     </div>
@@ -197,8 +232,8 @@ export default function ClientDetailPage({ params }) {
   return (
     <div className="flex min-h-screen" style={{background:'#f1f5f9'}}>
       <Sidebar/>
-      <main className="flex-1 min-w-0" style={{marginLeft:'240px'}}>
-        <div className="max-w-4xl mx-auto px-6 py-8 space-y-5">
+      <main className="flex-1 min-w-0 md:ml-60 pt-14 pb-20 md:pt-0 md:pb-0">
+        <div className="max-w-4xl mx-auto px-4 md:px-6 py-6 md:py-8 space-y-5">
 
           {/* Breadcrumb */}
           <div className="flex items-center gap-2 text-sm" style={{color:'#94a3b8'}}>
@@ -208,8 +243,8 @@ export default function ClientDetailPage({ params }) {
           </div>
 
           {/* Fiche client */}
-          <div className="rounded-2xl p-6" style={{background:'#fff',border:'1px solid #e2e8f0',boxShadow:'0 1px 3px rgba(15,23,42,0.06)'}}>
-            <div className="flex items-start justify-between">
+          <div className="rounded-2xl p-4 md:p-6" style={{background:'#fff',border:'1px solid #e2e8f0',boxShadow:'0 1px 3px rgba(15,23,42,0.06)'}}>
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
               <div className="flex items-center gap-4">
                 <div className="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 text-xl font-bold text-white"
                   style={{background:'linear-gradient(135deg,#7c3aed,#4f46e5)'}}>
@@ -262,7 +297,7 @@ export default function ClientDetailPage({ params }) {
 
           {/* Chatbots */}
           <div>
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
               <h2 className="text-base font-bold" style={{color:'#0f172a'}}>
                 Chatbots
                 <span className="ml-2 px-2 py-0.5 rounded-full text-xs font-bold" style={{background:'#ede9fe',color:'#7c3aed'}}>
@@ -270,7 +305,7 @@ export default function ClientDetailPage({ params }) {
                 </span>
               </h2>
               <button onClick={openAddChatbot}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold text-white"
+                className="flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-bold text-white self-start"
                 style={{background:'linear-gradient(135deg,#7c3aed,#4f46e5)',boxShadow:'0 4px 12px rgba(124,58,237,0.25)'}}>
                 <PlusIcon/> Ajouter un chatbot
               </button>
@@ -291,26 +326,38 @@ export default function ClientDetailPage({ params }) {
                   const curPaid = monthTotal(cb,currentYear,currentMonth);
                   const curReste = Math.max(Number(cb.monthly_price)-curPaid,0);
                   const curPartial = curPaid>0 && !paidThisMonth;
+                  const isCashType = cb.payment_type==='cash_once' || cb.payment_type==='cash_year';
+                  const cashPrice = Number(cb.monthly_price)||0;
+                  const cashPaid = cashTotal(cb);
+                  const cashFull = cashPrice>0 ? cashPaid>=cashPrice : cashPaid>0;
+                  const cashPartial = cashPaid>0 && !cashFull;
+                  const cashReste = Math.max(cashPrice-cashPaid,0);
 
                   return (
-                    <div key={cb.id} className="rounded-2xl p-5"
+                    <div key={cb.id} className="rounded-2xl p-4 md:p-5"
                       style={{background:'#fff',border:`1px solid ${isExpired?'#fecaca':'#e2e8f0'}`,boxShadow:'0 1px 3px rgba(15,23,42,0.06)'}}>
 
                       {/* Top row */}
-                      <div className="flex items-start justify-between mb-4">
-                        <div>
-                          <div className="flex items-center gap-2">
+                      <div className="flex items-start justify-between gap-3 mb-4">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <h3 className="font-bold" style={{color:'#0f172a'}}>{cb.name}</h3>
                             {isExpired&&<span className="px-2 py-0.5 rounded-full text-[10px] font-bold" style={{background:'#fee2e2',color:'#dc2626'}}>Expiré</span>}
                           </div>
-                          {cb.url&&<a href={cb.url} target="_blank" rel="noopener noreferrer"
-                            className="flex items-center gap-1 text-xs mt-1 hover:opacity-70" style={{color:'#3b82f6'}}>
-                            <LinkIcon/> {cb.url.length>45?cb.url.slice(0,45)+'…':cb.url}
-                          </a>}
-                          <div className="flex items-center gap-4 mt-2 text-xs" style={{color:'#94a3b8'}}>
+                          <div className="flex items-center gap-3 flex-wrap">
+                            {cb.url&&<a href={cb.url} target="_blank" rel="noopener noreferrer"
+                              className="flex items-center gap-1 text-xs mt-1 hover:opacity-70" style={{color:'#3b82f6'}}>
+                              <LinkIcon/> {cb.url.length>45?cb.url.slice(0,45)+'…':cb.url}
+                            </a>}
+                            {cb.github_url&&<a href={cb.github_url} target="_blank" rel="noopener noreferrer"
+                              className="flex items-center gap-1 text-xs mt-1 hover:opacity-70" style={{color:'#64748b'}}>
+                              <GithubIcon/> GitHub
+                            </a>}
+                          </div>
+                          <div className="flex items-center gap-x-4 gap-y-1 mt-2 text-xs flex-wrap" style={{color:'#94a3b8'}}>
                             <span>Début : <span style={{color:'#0f172a',fontWeight:600}}>{cb.subscription_start?new Date(cb.subscription_start).toLocaleDateString('fr-FR'):'—'}</span></span>
                             <span>Fin : <span style={{color:cb.subscription_end?(isExpired?'#dc2626':'#0f172a'):'#94a3b8',fontWeight:cb.subscription_end?600:400}}>{cb.subscription_end?new Date(cb.subscription_end).toLocaleDateString('fr-FR'):'En cours'}</span></span>
-                            {Number(cb.monthly_price)>0&&<span>Prix : <span style={{color:'#7c3aed',fontWeight:700}}>{Number(cb.monthly_price).toLocaleString('fr-FR')} FCFA/mois</span></span>}
+                            {Number(cb.monthly_price)>0&&<span>{cb.payment_type==='monthly'?'Prix':'Montant'} : <span style={{color:'#7c3aed',fontWeight:700}}>{Number(cb.monthly_price).toLocaleString('fr-FR')} FCFA{cb.payment_type==='monthly'?'/mois':''}</span></span>}
                           </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
@@ -332,12 +379,12 @@ export default function ClientDetailPage({ params }) {
                         {cb.payment_type==='cash_once' ? (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold"
                             style={{background:'#dcfce7',color:'#16a34a',border:'1px solid #86efac'}}>
-                            ✓ Payé définitivement (cash unique)
+                            💵 Cash unique (paiement définitif)
                           </span>
                         ) : cb.payment_type==='cash_year' ? (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold"
-                            style={{background:isExpired?'#fee2e2':'#fef3c7',color:isExpired?'#dc2626':'#d97706',border:`1px solid ${isExpired?'#fca5a5':'#fde68a'}`}}>
-                            {isExpired?'⚠ Abonnement annuel expiré':`💵 Cash annuel${cb.subscription_end?' — expire le '+new Date(cb.subscription_end).toLocaleDateString('fr-FR'):''}`}
+                            style={{background:'#fef3c7',color:'#b45309',border:'1px solid #fde68a'}}>
+                            💵 Cash annuel{cb.subscription_end?' — expire le '+new Date(cb.subscription_end).toLocaleDateString('fr-FR'):''}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold"
@@ -347,10 +394,41 @@ export default function ClientDetailPage({ params }) {
                         )}
                       </div>
 
+                      {/* Section cash (unique / annuel) — avance / reste */}
+                      {isCashType && (
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-xl mb-4"
+                          style={{
+                            background:isExpired?'#fef2f2':cashFull?'#f0fdf4':cashPartial?'#fffbeb':'#fef2f2',
+                            border:`1px solid ${isExpired?'#fecaca':cashFull?'#bbf7d0':cashPartial?'#fde68a':'#fecaca'}`,
+                          }}>
+                          <div>
+                            <p className="text-xs font-bold uppercase tracking-widest" style={{color:'#94a3b8'}}>
+                              {cb.payment_type==='cash_once'?'Montant':'Abonnement annuel'}
+                            </p>
+                            <p className="font-bold text-sm mt-0.5" style={{color:isExpired?'#dc2626':cashFull?'#16a34a':cashPartial?'#d97706':'#dc2626'}}>
+                              {isExpired?'⚠ Expiré':cashFull?'✓ Payé':cashPartial?'◐ Paiement partiel':'✗ Non payé'}
+                            </p>
+                            <p className="text-xs mt-0.5" style={{color:'#94a3b8'}}>
+                              {cashPaid>0&&<span className="font-bold" style={{color:'#16a34a'}}>{fmtAmount(cashPaid)} versé{cashPaid?'s':''}</span>}
+                              {!cashFull&&cashPrice>0&&<span className="ml-2 font-bold" style={{color:'#d97706'}}>· reste {fmtAmount(cashReste)}</span>}
+                              {cashPaid===0&&cashPrice===0&&'Aucun montant défini'}
+                            </p>
+                          </div>
+                          <button onClick={()=>openCashModal(cb)}
+                            className="px-5 py-2.5 rounded-xl text-sm font-bold text-white transition-all self-start sm:self-auto"
+                            style={{
+                              background:cashFull?'linear-gradient(135deg,#16a34a,#15803d)':cashPartial?'linear-gradient(135deg,#d97706,#b45309)':'linear-gradient(135deg,#16a34a,#15803d)',
+                              boxShadow:'0 4px 12px rgba(22,163,74,0.25)',
+                            }}>
+                            {cashFull?'Gérer le paiement':cashPartial?'Compléter le paiement':'✓ Marquer payé'}
+                          </button>
+                        </div>
+                      )}
+
                       {/* Section mensuelle */}
                       {cb.payment_type==='monthly' && (
                         <>
-                          <div className="flex items-center justify-between p-4 rounded-xl mb-4"
+                          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-xl mb-4"
                             style={{
                               background:paidThisMonth?'#f0fdf4':curPartial?'#fffbeb':'#fef2f2',
                               border:`1px solid ${paidThisMonth?'#bbf7d0':curPartial?'#fde68a':'#fecaca'}`,
@@ -367,7 +445,7 @@ export default function ClientDetailPage({ params }) {
                               </p>
                             </div>
                             <button onClick={()=>openPayModal(cb,currentYear,currentMonth)}
-                              className="px-5 py-2.5 rounded-xl text-sm font-bold text-white transition-all"
+                              className="px-5 py-2.5 rounded-xl text-sm font-bold text-white transition-all self-start sm:self-auto"
                               style={{
                                 background:paidThisMonth?'linear-gradient(135deg,#16a34a,#15803d)':curPartial?'linear-gradient(135deg,#d97706,#b45309)':'linear-gradient(135deg,#16a34a,#15803d)',
                                 boxShadow:'0 4px 12px rgba(22,163,74,0.25)',
@@ -429,7 +507,7 @@ export default function ClientDetailPage({ params }) {
                         ) : (
                           <div className="space-y-2">
                             {cashPayments.map(cp=>(
-                              <div key={cp.id} className="flex items-center justify-between px-3 py-2.5 rounded-xl"
+                              <div key={cp.id} className="flex items-center justify-between flex-wrap gap-2 px-3 py-2.5 rounded-xl"
                                 style={{background:'#fffbeb',border:'1px solid #fde68a'}}>
                                 <div className="flex items-center gap-3">
                                   <span style={{color:'#d97706'}}><CashIcon/></span>
@@ -523,7 +601,12 @@ export default function ClientDetailPage({ params }) {
             <input type="url" value={chatbotForm.url} onChange={e=>setChatbotForm({...chatbotForm,url:e.target.value})}
               placeholder="https://..." style={INPUT} onFocus={onFocus} onBlur={onBlur}/>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-medium mb-1.5" style={{color:'#64748b'}}>Lien GitHub</label>
+            <input type="url" value={chatbotForm.github_url} onChange={e=>setChatbotForm({...chatbotForm,github_url:e.target.value})}
+              placeholder="https://github.com/..." style={INPUT} onFocus={onFocus} onBlur={onBlur}/>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium mb-1.5" style={{color:'#64748b'}}>Date de début *</label>
               <input type="date" value={chatbotForm.subscription_start} onChange={e=>setChatbotForm({...chatbotForm,subscription_start:e.target.value})}
@@ -604,7 +687,7 @@ export default function ClientDetailPage({ params }) {
                   <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{color:'#94a3b8'}}>Versements enregistrés</p>
                   <div className="space-y-2">
                     {list.map(p=>(
-                      <div key={p.id} className="flex items-center justify-between px-3 py-2 rounded-lg" style={{background:'#f0fdf4',border:'1px solid #bbf7d0'}}>
+                      <div key={p.id} className="flex items-center justify-between flex-wrap gap-2 px-3 py-2 rounded-lg" style={{background:'#f0fdf4',border:'1px solid #bbf7d0'}}>
                         <div className="min-w-0">
                           <span className="text-sm font-bold" style={{color:'#16a34a'}}>{fmtAmount(p.amount)}</span>
                           {p.description&&<span className="text-xs ml-2" style={{color:'#64748b'}}>{p.description}</span>}
@@ -627,7 +710,7 @@ export default function ClientDetailPage({ params }) {
 
               <form onSubmit={addInstallment} className="space-y-3 pt-3" style={{borderTop:'1px solid #e2e8f0'}}>
                 <p className="text-xs font-bold uppercase tracking-widest" style={{color:'#94a3b8'}}>Ajouter un versement</p>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium mb-1.5" style={{color:'#64748b'}}>Montant versé (FCFA)</label>
                     <input type="number" min="0" value={payForm.amount} onChange={e=>setPayForm({...payForm,amount:e.target.value})}
@@ -672,33 +755,63 @@ export default function ClientDetailPage({ params }) {
 
       {/* Modal paiement cash */}
       <Modal isOpen={!!cashModal} onClose={()=>setCashModal(null)} title={`Paiement en espèces — ${cashModal?.name??''}`}>
-        <form onSubmit={saveCashPayment} className="space-y-4">
-          <div>
-            <label className="block text-xs font-medium mb-1.5" style={{color:'#64748b'}}>Montant (FCFA) *</label>
-            <input type="number" min="1" value={cashForm.amount} onChange={e=>setCashForm({...cashForm,amount:e.target.value})}
-              placeholder="Ex: 5000" required style={INPUT} autoFocus onFocus={onFocus} onBlur={onBlur}/>
-          </div>
-          <div>
-            <label className="block text-xs font-medium mb-1.5" style={{color:'#64748b'}}>Description (optionnel)</label>
-            <input type="text" value={cashForm.description} onChange={e=>setCashForm({...cashForm,description:e.target.value})}
-              placeholder="Ex: Paiement unique, setup..." style={INPUT} onFocus={onFocus} onBlur={onBlur}/>
-          </div>
-          <div>
-            <label className="block text-xs font-medium mb-1.5" style={{color:'#64748b'}}>Date du paiement</label>
-            <input type="date" value={cashForm.paid_at} onChange={e=>setCashForm({...cashForm,paid_at:e.target.value})}
-              style={{...INPUT,colorScheme:'light'}} onFocus={onFocus} onBlur={onBlur}/>
-          </div>
-          <div className="flex gap-3 pt-2">
-            <button type="button" onClick={()=>setCashModal(null)}
-              className="flex-1 py-2.5 rounded-xl text-sm font-medium"
-              style={{background:'#f1f5f9',color:'#64748b',border:'1px solid #e2e8f0'}}>Annuler</button>
-            <button type="submit" disabled={saving}
-              className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-50"
-              style={{background:'linear-gradient(135deg,#d97706,#b45309)',boxShadow:'0 4px 12px rgba(217,119,6,0.25)'}}>
-              {saving?'Enregistrement...':'💵 Enregistrer'}
-            </button>
-          </div>
-        </form>
+        {cashModal && (() => {
+          const isCash = cashModal.payment_type !== 'monthly';
+          const paidSoFar = cashTotal(cashModal);
+          const priceVal = Number(cashForm.price)||0;
+          const reste = Math.max(priceVal-paidSoFar,0);
+          const overpaid = paidSoFar>priceVal ? paidSoFar-priceVal : 0;
+          return (
+            <form onSubmit={saveCashPayment} className="space-y-4">
+              {isCash && (
+                <>
+                  <div>
+                    <label className="block text-xs font-medium mb-1.5" style={{color:'#64748b'}}>Montant total (FCFA)</label>
+                    <input type="number" min="0" value={cashForm.price} onChange={e=>setCashForm({...cashForm,price:e.target.value})}
+                      placeholder="0" style={INPUT} onFocus={onFocus} onBlur={onBlur}/>
+                  </div>
+                  <div className="rounded-xl p-3 flex items-center justify-between" style={{background:'#f8fafc',border:'1px solid #e2e8f0'}}>
+                    <div>
+                      <p className="text-xs" style={{color:'#94a3b8'}}>Déjà versé</p>
+                      <p className="text-sm font-bold" style={{color:'#16a34a'}}>{paidSoFar>0?fmtAmount(paidSoFar):'0 FCFA'}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-xs" style={{color:'#94a3b8'}}>{overpaid>0?'Payé en trop':'Reste à payer'}</p>
+                      <p className="text-sm font-bold" style={{color:overpaid>0?'#3b82f6':reste>0?'#dc2626':'#16a34a'}}>
+                        {overpaid>0?fmtAmount(overpaid):reste>0?fmtAmount(reste):'✓ Soldé'}
+                      </p>
+                    </div>
+                  </div>
+                </>
+              )}
+              <div>
+                <label className="block text-xs font-medium mb-1.5" style={{color:'#64748b'}}>Montant versé (FCFA)</label>
+                <input type="number" min="0" value={cashForm.amount} onChange={e=>setCashForm({...cashForm,amount:e.target.value})}
+                  placeholder="Ex: 5000" style={INPUT} autoFocus onFocus={onFocus} onBlur={onBlur}/>
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1.5" style={{color:'#64748b'}}>Description (optionnel)</label>
+                <input type="text" value={cashForm.description} onChange={e=>setCashForm({...cashForm,description:e.target.value})}
+                  placeholder="Ex: avance, solde, setup..." style={INPUT} onFocus={onFocus} onBlur={onBlur}/>
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1.5" style={{color:'#64748b'}}>Date du paiement</label>
+                <input type="date" value={cashForm.paid_at} onChange={e=>setCashForm({...cashForm,paid_at:e.target.value})}
+                  style={{...INPUT,colorScheme:'light'}} onFocus={onFocus} onBlur={onBlur}/>
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button type="button" onClick={()=>setCashModal(null)}
+                  className="flex-1 py-2.5 rounded-xl text-sm font-medium"
+                  style={{background:'#f1f5f9',color:'#64748b',border:'1px solid #e2e8f0'}}>Fermer</button>
+                <button type="submit" disabled={saving}
+                  className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-50"
+                  style={{background:'linear-gradient(135deg,#d97706,#b45309)',boxShadow:'0 4px 12px rgba(217,119,6,0.25)'}}>
+                  {saving?'Enregistrement...':'💵 Enregistrer'}
+                </button>
+              </div>
+            </form>
+          );
+        })()}
       </Modal>
 
       {/* Confirm suppression client */}

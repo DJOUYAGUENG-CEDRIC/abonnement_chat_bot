@@ -273,11 +273,11 @@ export default function Dashboard() {
   return (
     <div className="flex min-h-screen" style={{background:'#f1f5f9'}}>
       <Sidebar/>
-      <main className="flex-1 min-w-0" style={{marginLeft:'240px'}}>
-        <div className="max-w-5xl mx-auto px-6 py-7 space-y-5">
+      <main className="flex-1 min-w-0 md:ml-60 pt-14 pb-20 md:pt-0 md:pb-0">
+        <div className="max-w-5xl mx-auto px-4 md:px-6 py-6 md:py-7 space-y-5">
 
           {/* Header */}
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{color:'#94a3b8'}}>Tableau de bord</p>
               <h1 className="text-2xl font-bold" style={{color:'#0f172a'}}>Bonjour 👋</h1>
@@ -285,7 +285,7 @@ export default function Dashboard() {
                 Statistiques de <span style={{color:'#7c3aed',fontWeight:600}}>{moLabel}</span>
               </p>
             </div>
-            <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold"
+            <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold self-start"
               style={{background:'#ede9fe',color:'#6d28d9',border:'1px solid #ddd6fe'}}>
               📅 {moLabel}
             </div>
@@ -293,7 +293,7 @@ export default function Dashboard() {
 
           {/* Stat cards */}
           {loading ? (
-            <div className="grid grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {[1,2,3,4].map(i=><div key={i} className="h-28 rounded-2xl animate-pulse" style={{background:'#e2e8f0'}}/>)}
             </div>
           ) : (
@@ -309,8 +309,8 @@ export default function Dashboard() {
 
           {/* Charts row */}
           {!loading && stats && (
-            <div className="grid grid-cols-5 gap-4">
-              <div className="col-span-3" style={CARD}>
+            <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+              <div className="lg:col-span-3" style={CARD}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
                     <p className="text-sm font-bold" style={{color:'#0f172a'}}>Revenus par mois</p>
@@ -327,7 +327,7 @@ export default function Dashboard() {
                 </div>
                 <BarChart data={stats.revenueByMonth} yr={stats.currentYear} mo={stats.currentMonth}/>
               </div>
-              <div className="col-span-2" style={CARD}>
+              <div className="lg:col-span-2" style={CARD}>
                 <div className="mb-4">
                   <p className="text-sm font-bold" style={{color:'#0f172a'}}>Statut des paiements</p>
                   <p className="text-xs mt-0.5" style={{color:'#94a3b8'}}>{moLabel}</p>
@@ -365,42 +365,60 @@ export default function Dashboard() {
                 </span>
               </div>
               <div className="rounded-2xl overflow-hidden" style={{background:'#fff',border:'1px solid #e2e8f0',boxShadow:'0 1px 3px rgba(15,23,42,0.06)'}}>
-                <div className="grid grid-cols-12 gap-4 px-5 py-3 text-xs font-bold uppercase tracking-widest"
+                <div className="hidden md:grid grid-cols-12 gap-4 px-5 py-3 text-xs font-bold uppercase tracking-widest"
                   style={{background:'#f8fafc',color:'#94a3b8',borderBottom:'1px solid #e2e8f0'}}>
                   <span className="col-span-3">Client</span><span className="col-span-3">Chatbot</span>
                   <span className="col-span-2">Téléphone</span><span className="col-span-2">Début</span>
                   <span className="col-span-2 text-right">Action</span>
                 </div>
-                {stats.pendingList.map((item,i)=>(
-                  <div key={item.chatbot_id}
-                    className="grid grid-cols-12 gap-4 px-5 py-3.5 items-center transition-colors"
-                    style={{borderBottom:i<stats.pendingList.length-1?'1px solid #f1f5f9':'none'}}
-                    onMouseEnter={e=>e.currentTarget.style.background='#f8fafc'}
-                    onMouseLeave={e=>e.currentTarget.style.background='transparent'}>
-                    <div className="col-span-3">
-                      <Link href={`/clients/${item.client_id}`} className="text-sm font-semibold hover:underline" style={{color:'#7c3aed'}}>
-                        {item.client_name}
-                      </Link>
+                {stats.pendingList.map((item,i)=>{
+                  const payBtn = (
+                    <button onClick={()=>togglePay(item)} disabled={togglingId===item.chatbot_id}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all disabled:opacity-50 shrink-0"
+                      style={{background:'#dcfce7',border:'1px solid #86efac',color:'#16a34a'}}
+                      onMouseEnter={e=>{if(!togglingId)e.currentTarget.style.background='#bbf7d0';}}
+                      onMouseLeave={e=>{e.currentTarget.style.background='#dcfce7';}}>
+                      {togglingId===item.chatbot_id?'...':'✓ Marquer payé'}
+                    </button>
+                  );
+                  return (
+                    <div key={item.chatbot_id}>
+                      {/* Desktop row */}
+                      <div className="hidden md:grid grid-cols-12 gap-4 px-5 py-3.5 items-center transition-colors"
+                        style={{borderBottom:i<stats.pendingList.length-1?'1px solid #f1f5f9':'none'}}
+                        onMouseEnter={e=>e.currentTarget.style.background='#f8fafc'}
+                        onMouseLeave={e=>e.currentTarget.style.background='transparent'}>
+                        <div className="col-span-3">
+                          <Link href={`/clients/${item.client_id}`} className="text-sm font-semibold hover:underline" style={{color:'#7c3aed'}}>
+                            {item.client_name}
+                          </Link>
+                        </div>
+                        <div className="col-span-3 text-sm flex items-center gap-1.5" style={{color:'#0f172a'}}>
+                          {item.chatbot_name}
+                          {item.url&&<a href={item.url} target="_blank" rel="noopener noreferrer" className="hover:opacity-70 text-xs" style={{color:'#3b82f6'}}>↗</a>}
+                        </div>
+                        <div className="col-span-2 text-sm" style={{color:'#64748b'}}>{item.client_phone}</div>
+                        <div className="col-span-2 text-xs" style={{color:'#94a3b8'}}>
+                          {item.subscription_start?new Date(item.subscription_start).toLocaleDateString('fr-FR'):'—'}
+                        </div>
+                        <div className="col-span-2 flex justify-end">{payBtn}</div>
+                      </div>
+
+                      {/* Mobile card */}
+                      <div className="md:hidden px-4 py-3 flex items-center justify-between gap-3"
+                        style={{borderBottom:i<stats.pendingList.length-1?'1px solid #f1f5f9':'none'}}>
+                        <div className="min-w-0">
+                          <Link href={`/clients/${item.client_id}`} className="text-sm font-semibold hover:underline" style={{color:'#7c3aed'}}>
+                            {item.client_name}
+                          </Link>
+                          <p className="text-xs mt-0.5 truncate" style={{color:'#0f172a'}}>{item.chatbot_name}</p>
+                          <p className="text-xs mt-0.5" style={{color:'#94a3b8'}}>{item.client_phone}</p>
+                        </div>
+                        {payBtn}
+                      </div>
                     </div>
-                    <div className="col-span-3 text-sm flex items-center gap-1.5" style={{color:'#0f172a'}}>
-                      {item.chatbot_name}
-                      {item.url&&<a href={item.url} target="_blank" rel="noopener noreferrer" className="hover:opacity-70 text-xs" style={{color:'#3b82f6'}}>↗</a>}
-                    </div>
-                    <div className="col-span-2 text-sm" style={{color:'#64748b'}}>{item.client_phone}</div>
-                    <div className="col-span-2 text-xs" style={{color:'#94a3b8'}}>
-                      {item.subscription_start?new Date(item.subscription_start).toLocaleDateString('fr-FR'):'—'}
-                    </div>
-                    <div className="col-span-2 flex justify-end">
-                      <button onClick={()=>togglePay(item)} disabled={togglingId===item.chatbot_id}
-                        className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all disabled:opacity-50"
-                        style={{background:'#dcfce7',border:'1px solid #86efac',color:'#16a34a'}}
-                        onMouseEnter={e=>{if(!togglingId)e.currentTarget.style.background='#bbf7d0';}}
-                        onMouseLeave={e=>{e.currentTarget.style.background='#dcfce7';}}>
-                        {togglingId===item.chatbot_id?'...':'✓ Marquer payé'}
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}

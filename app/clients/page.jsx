@@ -81,10 +81,10 @@ export default function ClientsPage() {
   return (
     <div className="flex min-h-screen" style={{ background: '#f1f5f9' }}>
       <Sidebar/>
-      <main className="flex-1 min-w-0" style={{ marginLeft: '240px' }}>
-        <div className="max-w-5xl mx-auto px-6 py-8 space-y-5">
+      <main className="flex-1 min-w-0 md:ml-60 pt-14 pb-20 md:pt-0 md:pb-0">
+        <div className="max-w-5xl mx-auto px-4 md:px-6 py-6 md:py-8 space-y-5">
 
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{ color: '#94a3b8' }}>Gestion</p>
               <h1 className="text-2xl font-bold" style={{ color: '#0f172a' }}>Clients</h1>
@@ -93,7 +93,7 @@ export default function ClientsPage() {
               </p>
             </div>
             <button onClick={openAdd}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white"
+              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white self-start"
               style={{ background: 'linear-gradient(135deg,#7c3aed,#4f46e5)', boxShadow: '0 4px 12px rgba(124,58,237,0.3)' }}>
               <PlusIcon/> Ajouter un client
             </button>
@@ -120,7 +120,7 @@ export default function ClientsPage() {
           ) : (
             <div className="rounded-2xl overflow-hidden fade-in"
               style={{ background: '#fff', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(15,23,42,0.06)' }}>
-              <div className="grid grid-cols-12 gap-4 px-5 py-3 text-xs font-bold uppercase tracking-widest"
+              <div className="hidden md:grid grid-cols-12 gap-4 px-5 py-3 text-xs font-bold uppercase tracking-widest"
                 style={{ background: '#f8fafc', color: '#94a3b8', borderBottom: '1px solid #e2e8f0' }}>
                 <span className="col-span-3">Nom</span>
                 <span className="col-span-2">Téléphone</span>
@@ -132,58 +132,81 @@ export default function ClientsPage() {
               {filtered.map((c, i) => {
                 const allPaid = c.active_chatbots>0 && c.paid_chatbots===c.active_chatbots;
                 const pendingN = c.active_chatbots - c.paid_chatbots;
+                const statusBadge = c.active_chatbots===0 ? (
+                  <span className="px-2.5 py-1 rounded-full text-xs font-medium" style={{ background: '#f1f5f9', color: '#94a3b8' }}>
+                    Aucun chatbot actif
+                  </span>
+                ) : allPaid ? (
+                  <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{ background: '#dcfce7', color: '#16a34a', border: '1px solid #86efac' }}>
+                    ✓ Tous payés
+                  </span>
+                ) : (
+                  <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{ background: '#fee2e2', color: '#dc2626', border: '1px solid #fca5a5' }}>
+                    {pendingN} en attente
+                  </span>
+                );
+                const actions = (
+                  <>
+                    <button onClick={()=>openEdit(c)}
+                      className="w-8 h-8 rounded-lg flex items-center justify-center transition-all"
+                      style={{ background: '#ede9fe', color: '#7c3aed' }}
+                      onMouseEnter={e=>e.currentTarget.style.background='#ddd6fe'}
+                      onMouseLeave={e=>e.currentTarget.style.background='#ede9fe'}>
+                      <EditIcon/>
+                    </button>
+                    <button onClick={()=>setDeleteConfirm(c)}
+                      className="w-8 h-8 rounded-lg flex items-center justify-center transition-all"
+                      style={{ background: '#fee2e2', color: '#dc2626' }}
+                      onMouseEnter={e=>e.currentTarget.style.background='#fecaca'}
+                      onMouseLeave={e=>e.currentTarget.style.background='#fee2e2'}>
+                      <TrashIcon/>
+                    </button>
+                  </>
+                );
+                const nameBlock = (
+                  <>
+                    <Link href={`/clients/${c.id}`} className="font-semibold text-sm hover:underline" style={{ color: '#7c3aed' }}>
+                      {c.name}
+                    </Link>
+                    {c.notes && <p className="text-xs truncate mt-0.5" style={{ color: '#94a3b8' }}>{c.notes}</p>}
+                    {(c.referred_by_client_name || c.referred_by_name) && (
+                      <p className="text-xs truncate mt-0.5" style={{ color: '#a855f7' }}>
+                        🤝 Recommandé par {c.referred_by_client_name || c.referred_by_name}
+                      </p>
+                    )}
+                  </>
+                );
                 return (
-                  <div key={c.id}
-                    className="grid grid-cols-12 gap-4 px-5 py-4 items-center transition-colors"
-                    style={{ borderBottom: i<filtered.length-1?'1px solid #f1f5f9':'none' }}
-                    onMouseEnter={e=>e.currentTarget.style.background='#f8fafc'}
-                    onMouseLeave={e=>e.currentTarget.style.background='transparent'}>
-                    <div className="col-span-3">
-                      <Link href={`/clients/${c.id}`} className="font-semibold text-sm hover:underline" style={{ color: '#7c3aed' }}>
-                        {c.name}
-                      </Link>
-                      {c.notes && <p className="text-xs truncate mt-0.5" style={{ color: '#94a3b8' }}>{c.notes}</p>}
-                      {(c.referred_by_client_name || c.referred_by_name) && (
-                        <p className="text-xs truncate mt-0.5" style={{ color: '#a855f7' }}>
-                          🤝 Recommandé par {c.referred_by_client_name || c.referred_by_name}
-                        </p>
-                      )}
+                  <div key={c.id}>
+                    {/* Desktop row */}
+                    <div className="hidden md:grid grid-cols-12 gap-4 px-5 py-4 items-center transition-colors"
+                      style={{ borderBottom: i<filtered.length-1?'1px solid #f1f5f9':'none' }}
+                      onMouseEnter={e=>e.currentTarget.style.background='#f8fafc'}
+                      onMouseLeave={e=>e.currentTarget.style.background='transparent'}>
+                      <div className="col-span-3">{nameBlock}</div>
+                      <div className="col-span-2 text-sm" style={{ color: '#64748b' }}>{c.phone}</div>
+                      <div className="col-span-2 text-center">
+                        <span className="text-sm font-bold" style={{ color: '#0f172a' }}>{c.chatbot_count??0}</span>
+                        <span className="text-xs ml-1" style={{ color: '#94a3b8' }}>bot{c.chatbot_count!==1?'s':''}</span>
+                      </div>
+                      <div className="col-span-3 flex justify-center">{statusBadge}</div>
+                      <div className="col-span-2 flex items-center justify-end gap-2">{actions}</div>
                     </div>
-                    <div className="col-span-2 text-sm" style={{ color: '#64748b' }}>{c.phone}</div>
-                    <div className="col-span-2 text-center">
-                      <span className="text-sm font-bold" style={{ color: '#0f172a' }}>{c.chatbot_count??0}</span>
-                      <span className="text-xs ml-1" style={{ color: '#94a3b8' }}>bot{c.chatbot_count!==1?'s':''}</span>
-                    </div>
-                    <div className="col-span-3 flex justify-center">
-                      {c.active_chatbots===0 ? (
-                        <span className="px-2.5 py-1 rounded-full text-xs font-medium" style={{ background: '#f1f5f9', color: '#94a3b8' }}>
-                          Aucun chatbot actif
+
+                    {/* Mobile card */}
+                    <div className="md:hidden px-4 py-3.5 flex flex-col gap-2.5"
+                      style={{ borderBottom: i<filtered.length-1?'1px solid #f1f5f9':'none' }}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">{nameBlock}</div>
+                        <div className="flex items-center gap-2 shrink-0">{actions}</div>
+                      </div>
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <span className="text-xs" style={{ color: '#64748b' }}>{c.phone}</span>
+                        <span className="text-xs" style={{ color: '#94a3b8' }}>
+                          <span className="font-bold" style={{ color: '#0f172a' }}>{c.chatbot_count??0}</span> bot{c.chatbot_count!==1?'s':''}
                         </span>
-                      ) : allPaid ? (
-                        <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{ background: '#dcfce7', color: '#16a34a', border: '1px solid #86efac' }}>
-                          ✓ Tous payés
-                        </span>
-                      ) : (
-                        <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{ background: '#fee2e2', color: '#dc2626', border: '1px solid #fca5a5' }}>
-                          {pendingN} en attente
-                        </span>
-                      )}
-                    </div>
-                    <div className="col-span-2 flex items-center justify-end gap-2">
-                      <button onClick={()=>openEdit(c)}
-                        className="w-8 h-8 rounded-lg flex items-center justify-center transition-all"
-                        style={{ background: '#ede9fe', color: '#7c3aed' }}
-                        onMouseEnter={e=>e.currentTarget.style.background='#ddd6fe'}
-                        onMouseLeave={e=>e.currentTarget.style.background='#ede9fe'}>
-                        <EditIcon/>
-                      </button>
-                      <button onClick={()=>setDeleteConfirm(c)}
-                        className="w-8 h-8 rounded-lg flex items-center justify-center transition-all"
-                        style={{ background: '#fee2e2', color: '#dc2626' }}
-                        onMouseEnter={e=>e.currentTarget.style.background='#fecaca'}
-                        onMouseLeave={e=>e.currentTarget.style.background='#fee2e2'}>
-                        <TrashIcon/>
-                      </button>
+                        {statusBadge}
+                      </div>
                     </div>
                   </div>
                 );
