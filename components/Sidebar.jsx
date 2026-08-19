@@ -54,11 +54,9 @@ export default function Sidebar() {
         <div className="px-6 py-5" style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+              <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 overflow-hidden"
                 style={{ background: 'linear-gradient(135deg, #7c3aed, #4f46e5)' }}>
-                <svg viewBox="0 0 24 24" fill="white" className="w-5 h-5">
-                  <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 9l2 2 4-4"/>
-                </svg>
+                <img src="/logo.png" alt="Logo" className="w-full h-full" style={{ objectFit: 'contain', padding: '3px' }}/>
               </div>
               <div>
                 <p className="text-xs font-bold text-white leading-tight">Gestion</p>
@@ -105,11 +103,9 @@ export default function Sidebar() {
       <header className="md:hidden fixed top-0 left-0 right-0 z-40 flex items-center justify-between px-4"
         style={{ height: '56px', background: 'linear-gradient(180deg, #1e1b4b 0%, #312e81 100%)', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+          <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 overflow-hidden"
             style={{ background: 'linear-gradient(135deg, #7c3aed, #4f46e5)' }}>
-            <svg viewBox="0 0 24 24" fill="white" className="w-4 h-4">
-              <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 9l2 2 4-4"/>
-            </svg>
+            <img src="/logo.png" alt="Logo" className="w-full h-full" style={{ objectFit: 'contain', padding: '2px' }}/>
           </div>
           <p className="text-sm font-bold text-white truncate">Gestion Abonnements</p>
         </div>

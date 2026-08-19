@@ -32,11 +32,9 @@ export default function LoginPage() {
         style={{ background: '#ffffff', border: '1px solid #e2e8f0', boxShadow: '0 4px 24px rgba(15,23,42,0.1)' }}>
 
         <div className="flex justify-center mb-6">
-          <div className="w-14 h-14 rounded-2xl flex items-center justify-center"
+          <div className="w-14 h-14 rounded-2xl flex items-center justify-center overflow-hidden"
             style={{ background: 'linear-gradient(135deg, #7c3aed, #4f46e5)', boxShadow: '0 8px 24px rgba(124,58,237,0.3)' }}>
-            <svg viewBox="0 0 24 24" fill="white" className="w-7 h-7">
-              <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 9l2 2 4-4"/>
-            </svg>
+            <img src="/logo.png" alt="Logo" className="w-full h-full" style={{ objectFit: 'contain', padding: '5px' }}/>
           </div>
         </div>
 

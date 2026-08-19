@@ -17,7 +17,11 @@ export async function GET(request) {
         SUM(cb.monthly_price)::numeric AS total_price,
         COUNT(CASE WHEN cb.id IS NOT NULL AND (cb.subscription_end IS NULL OR cb.subscription_end >= CURRENT_DATE) THEN 1 END)::int AS active_chatbots,
         COUNT(CASE WHEN cb.id IS NOT NULL AND (cb.subscription_end IS NULL OR cb.subscription_end >= CURRENT_DATE)
-          AND COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.chatbot_id = cb.id AND p.year = ${year} AND p.month = ${month}), 0) >= cb.monthly_price
+          AND (
+            (cb.payment_type = 'monthly' AND COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.chatbot_id = cb.id AND p.year = ${year} AND p.month = ${month}), 0) >= cb.monthly_price)
+            OR
+            (cb.payment_type IN ('cash_once', 'cash_year') AND COALESCE((SELECT SUM(cp.amount) FROM cash_payments cp WHERE cp.chatbot_id = cb.id), 0) >= cb.monthly_price)
+          )
           THEN 1 END)::int AS paid_chatbots
       FROM clients cl
       LEFT JOIN chatbots cb ON cb.client_id = cl.id
