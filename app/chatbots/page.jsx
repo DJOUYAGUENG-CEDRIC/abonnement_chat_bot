@@ -36,7 +36,7 @@ export default function ChatbotsPage() {
 
   const fetchData = async () => {
     try {
-      const [cbRes,clRes] = await Promise.all([fetch('/api/chatbots'),fetch('/api/clients')]);
+      const [cbRes,clRes] = await Promise.all([fetch('/api/chatbots?category=chatbot'),fetch('/api/clients')]);
       if (cbRes.status===401||clRes.status===401) { router.push('/login'); return; }
       setChatbots((await cbRes.json()).chatbots ?? []);
       setClients((await clRes.json()).clients ?? []);
@@ -55,7 +55,7 @@ export default function ChatbotsPage() {
     e.preventDefault(); setSaving(true);
     await fetch('/api/chatbots', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ ...form, client_id:Number(form.client_id),
+      body: JSON.stringify({ ...form, client_id:Number(form.client_id), category:'chatbot',
         subscription_end:form.subscription_end||null,
         monthly_price:form.monthly_price?Number(form.monthly_price):0 }),
     });

@@ -37,6 +37,7 @@ function PlusIcon()  { return <svg viewBox="0 0 24 24" fill="none" stroke="curre
 function LinkIcon()  { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="w-3.5 h-3.5"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>; }
 function GithubIcon() { return <svg viewBox="0 0 24 24" fill="currentColor" className="w-3.5 h-3.5"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.79-.25.79-.55 0-.27-.01-1.16-.02-2.11-3.2.7-3.88-1.36-3.88-1.36-.52-1.34-1.28-1.7-1.28-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.74 0c2.19-1.49 3.15-1.18 3.15-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .3.21.66.8.55A11.5 11.5 0 0 0 23.5 12c0-6.35-5.15-11.5-11.5-11.5Z"/></svg>; }
 function CashIcon()  { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="w-4 h-4"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>; }
+function AppIcon()   { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="w-5 h-5"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="18" x2="16" y2="18"/></svg>; }
 
 export default function ClientDetailPage({ params }) {
   const { id } = use(params);
@@ -55,7 +56,7 @@ export default function ClientDetailPage({ params }) {
 
   const [chatbotModal,       setChatbotModal]       = useState(false);
   const [editingChatbot,     setEditingChatbot]     = useState(null);
-  const [chatbotForm,        setChatbotForm]        = useState({ name:'', url:'', github_url:'', subscription_start:'', subscription_end:'', monthly_price:'', payment_type:'monthly' });
+  const [chatbotForm,        setChatbotForm]        = useState({ name:'', url:'', github_url:'', category:'chatbot', subscription_start:'', subscription_end:'', monthly_price:'', payment_type:'monthly' });
   const [deleteChatbotConfirm,setDeleteChatbotConfirm] = useState(null);
 
   const [payModal, setPayModal] = useState(null); // { cb, year, month }
@@ -111,8 +112,8 @@ export default function ClientDetailPage({ params }) {
   const deleteClient = async () => { await fetch(`/api/clients/${id}`,{method:'DELETE'}); router.push('/clients'); };
 
   /* Chatbots */
-  const openAddChatbot  = () => { setEditingChatbot(null); setChatbotForm({name:'',url:'',github_url:'',subscription_start:new Date().toISOString().split('T')[0],subscription_end:'',monthly_price:'',payment_type:'monthly'}); setChatbotModal(true); };
-  const openEditChatbot = cb => { setEditingChatbot(cb); setChatbotForm({name:cb.name,url:cb.url??'',github_url:cb.github_url??'',subscription_start:cb.subscription_start?.split('T')[0]??'',subscription_end:cb.subscription_end?.split('T')[0]??'',monthly_price:cb.monthly_price??'',payment_type:cb.payment_type??'monthly'}); setChatbotModal(true); };
+  const openAddChatbot  = (category='chatbot') => { setEditingChatbot(null); setChatbotForm({name:'',url:'',github_url:'',category,subscription_start:new Date().toISOString().split('T')[0],subscription_end:'',monthly_price:'',payment_type:'monthly'}); setChatbotModal(true); };
+  const openEditChatbot = cb => { setEditingChatbot(cb); setChatbotForm({name:cb.name,url:cb.url??'',github_url:cb.github_url??'',category:cb.category??'chatbot',subscription_start:cb.subscription_start?.split('T')[0]??'',subscription_end:cb.subscription_end?.split('T')[0]??'',monthly_price:cb.monthly_price??'',payment_type:cb.payment_type??'monthly'}); setChatbotModal(true); };
   const saveChatbot = async e => {
     e.preventDefault(); setSaving(true);
     const body = { ...chatbotForm, client_id:Number(id), subscription_end:chatbotForm.subscription_end||null, monthly_price:chatbotForm.monthly_price?Number(chatbotForm.monthly_price):0, payment_type:chatbotForm.payment_type };
@@ -138,7 +139,7 @@ export default function ClientDetailPage({ params }) {
     const newPrice = Number(payForm.price)||0;
     if (newPrice !== Number(cb.monthly_price)) {
       await fetch(`/api/chatbots/${cb.id}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-        name: cb.name, url: cb.url??'', github_url: cb.github_url??'',
+        name: cb.name, url: cb.url??'', github_url: cb.github_url??'', category: cb.category??'chatbot',
         subscription_start: cb.subscription_start?.split('T')[0]??cb.subscription_start,
         subscription_end: cb.subscription_end?.split('T')[0]??null,
         monthly_price: newPrice, payment_type: cb.payment_type,
@@ -184,7 +185,7 @@ export default function ClientDetailPage({ params }) {
       const newPrice = Number(cashForm.price)||0;
       if (newPrice !== Number(cb.monthly_price)) {
         await fetch(`/api/chatbots/${cb.id}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-          name: cb.name, url: cb.url??'', github_url: cb.github_url??'',
+          name: cb.name, url: cb.url??'', github_url: cb.github_url??'', category: cb.category??'chatbot',
           subscription_start: cb.subscription_start?.split('T')[0]??cb.subscription_start,
           subscription_end: cb.subscription_end?.split('T')[0]??null,
           monthly_price: newPrice, payment_type: cb.payment_type,
@@ -219,6 +220,224 @@ export default function ClientDetailPage({ params }) {
   const currentYear  = now.getFullYear();
   const currentMonth = now.getMonth()+1;
   const lastMonths   = getLastMonths(6);
+  const botItems = chatbots.filter(cb=>cb.category!=='application');
+  const appItems = chatbots.filter(cb=>cb.category==='application');
+
+  const renderItem = (cb) => {
+    const isExpired   = cb.subscription_end && new Date(cb.subscription_end)<now;
+    const paidThisMonth = cb.paid_this_month;
+    const cashPayments = cb.cash_payments??[];
+    const curPaid = monthTotal(cb,currentYear,currentMonth);
+    const curReste = Math.max(Number(cb.monthly_price)-curPaid,0);
+    const curPartial = curPaid>0 && !paidThisMonth;
+    const isCashType = cb.payment_type==='cash_once' || cb.payment_type==='cash_year';
+    const cashPrice = Number(cb.monthly_price)||0;
+    const cashPaid = cashTotal(cb);
+    const cashFull = cashPrice>0 ? cashPaid>=cashPrice : cashPaid>0;
+    const cashPartial = cashPaid>0 && !cashFull;
+    const cashReste = Math.max(cashPrice-cashPaid,0);
+
+    return (
+      <div key={cb.id} className="rounded-2xl p-4 md:p-5"
+        style={{background:'#fff',border:`1px solid ${isExpired?'#fecaca':'#e2e8f0'}`,boxShadow:'0 1px 3px rgba(15,23,42,0.06)'}}>
+
+        {/* Top row */}
+        <div className="flex items-start justify-between gap-3 mb-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="font-bold" style={{color:'#0f172a'}}>{cb.name}</h3>
+              {isExpired&&<span className="px-2 py-0.5 rounded-full text-[10px] font-bold" style={{background:'#fee2e2',color:'#dc2626'}}>Expiré</span>}
+            </div>
+            <div className="flex items-center gap-3 flex-wrap">
+              {cb.url&&<a href={cb.url} target="_blank" rel="noopener noreferrer"
+                className="flex items-center gap-1 text-xs mt-1 hover:opacity-70" style={{color:'#3b82f6'}}>
+                <LinkIcon/> {cb.url.length>45?cb.url.slice(0,45)+'…':cb.url}
+              </a>}
+              {cb.github_url&&<a href={cb.github_url} target="_blank" rel="noopener noreferrer"
+                className="flex items-center gap-1 text-xs mt-1 hover:opacity-70" style={{color:'#64748b'}}>
+                <GithubIcon/> GitHub
+              </a>}
+            </div>
+            <div className="flex items-center gap-x-4 gap-y-1 mt-2 text-xs flex-wrap" style={{color:'#94a3b8'}}>
+              <span>Début : <span style={{color:'#0f172a',fontWeight:600}}>{cb.subscription_start?new Date(cb.subscription_start).toLocaleDateString('fr-FR'):'—'}</span></span>
+              <span>Fin : <span style={{color:cb.subscription_end?(isExpired?'#dc2626':'#0f172a'):'#94a3b8',fontWeight:cb.subscription_end?600:400}}>{cb.subscription_end?new Date(cb.subscription_end).toLocaleDateString('fr-FR'):'En cours'}</span></span>
+              {Number(cb.monthly_price)>0&&<span>{cb.payment_type==='monthly'?'Prix':'Montant'} : <span style={{color:'#7c3aed',fontWeight:700}}>{Number(cb.monthly_price).toLocaleString('fr-FR')} FCFA{cb.payment_type==='monthly'?'/mois':''}</span></span>}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button onClick={()=>openEditChatbot(cb)}
+              className="w-8 h-8 rounded-lg flex items-center justify-center transition-all"
+              style={{background:'#ede9fe',color:'#7c3aed'}}
+              onMouseEnter={e=>e.currentTarget.style.background='#ddd6fe'}
+              onMouseLeave={e=>e.currentTarget.style.background='#ede9fe'}><EditIcon/></button>
+            <button onClick={()=>setDeleteChatbotConfirm(cb)}
+              className="w-8 h-8 rounded-lg flex items-center justify-center transition-all"
+              style={{background:'#fee2e2',color:'#dc2626'}}
+              onMouseEnter={e=>e.currentTarget.style.background='#fecaca'}
+              onMouseLeave={e=>e.currentTarget.style.background='#fee2e2'}><TrashIcon/></button>
+          </div>
+        </div>
+
+        {/* Badge type paiement */}
+        <div className="mb-3">
+          {cb.payment_type==='cash_once' ? (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold"
+              style={{background:'#dcfce7',color:'#16a34a',border:'1px solid #86efac'}}>
+              💵 Cash unique (paiement définitif)
+            </span>
+          ) : cb.payment_type==='cash_year' ? (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold"
+              style={{background:'#fef3c7',color:'#b45309',border:'1px solid #fde68a'}}>
+              💵 Cash annuel{cb.subscription_end?' — expire le '+new Date(cb.subscription_end).toLocaleDateString('fr-FR'):''}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold"
+              style={{background:'#ede9fe',color:'#7c3aed',border:'1px solid #ddd6fe'}}>
+              Abonnement mensuel
+            </span>
+          )}
+        </div>
+
+        {/* Section cash (unique / annuel) — avance / reste */}
+        {isCashType && (
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-xl mb-4"
+            style={{
+              background:isExpired?'#fef2f2':cashFull?'#f0fdf4':cashPartial?'#fffbeb':'#fef2f2',
+              border:`1px solid ${isExpired?'#fecaca':cashFull?'#bbf7d0':cashPartial?'#fde68a':'#fecaca'}`,
+            }}>
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest" style={{color:'#94a3b8'}}>
+                {cb.payment_type==='cash_once'?'Montant':'Abonnement annuel'}
+              </p>
+              <p className="font-bold text-sm mt-0.5" style={{color:isExpired?'#dc2626':cashFull?'#16a34a':cashPartial?'#d97706':'#dc2626'}}>
+                {isExpired?'⚠ Expiré':cashFull?'✓ Payé':cashPartial?'◐ Paiement partiel':'✗ Non payé'}
+              </p>
+              <p className="text-xs mt-0.5" style={{color:'#94a3b8'}}>
+                {cashPaid>0&&<span className="font-bold" style={{color:'#16a34a'}}>{fmtAmount(cashPaid)} versé{cashPaid?'s':''}</span>}
+                {!cashFull&&cashPrice>0&&<span className="ml-2 font-bold" style={{color:'#d97706'}}>· reste {fmtAmount(cashReste)}</span>}
+                {cashPaid===0&&cashPrice===0&&'Aucun montant défini'}
+              </p>
+            </div>
+            <button onClick={()=>openCashModal(cb)}
+              className="px-5 py-2.5 rounded-xl text-sm font-bold text-white transition-all self-start sm:self-auto"
+              style={{
+                background:cashFull?'linear-gradient(135deg,#16a34a,#15803d)':cashPartial?'linear-gradient(135deg,#d97706,#b45309)':'linear-gradient(135deg,#16a34a,#15803d)',
+                boxShadow:'0 4px 12px rgba(22,163,74,0.25)',
+              }}>
+              {cashFull?'Gérer le paiement':cashPartial?'Compléter le paiement':'✓ Marquer payé'}
+            </button>
+          </div>
+        )}
+
+        {/* Section mensuelle */}
+        {cb.payment_type==='monthly' && (
+          <>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-xl mb-4"
+              style={{
+                background:paidThisMonth?'#f0fdf4':curPartial?'#fffbeb':'#fef2f2',
+                border:`1px solid ${paidThisMonth?'#bbf7d0':curPartial?'#fde68a':'#fecaca'}`,
+              }}>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest" style={{color:'#94a3b8'}}>Mois en cours</p>
+                <p className="font-bold text-sm mt-0.5" style={{color:paidThisMonth?'#16a34a':curPartial?'#d97706':'#dc2626'}}>
+                  {paidThisMonth?'✓ Payé':curPartial?'◐ Paiement partiel':'✗ Non payé'}
+                </p>
+                <p className="text-xs mt-0.5" style={{color:'#94a3b8'}}>
+                  {MONTHS_FR[currentMonth-1]} {currentYear}
+                  {curPaid>0&&<span className="ml-2 font-bold" style={{color:'#16a34a'}}>{fmtAmount(curPaid)} versé{curPaid?'s':''}</span>}
+                  {curPartial&&<span className="ml-2 font-bold" style={{color:'#d97706'}}>· reste {fmtAmount(curReste)}</span>}
+                </p>
+              </div>
+              <button onClick={()=>openPayModal(cb,currentYear,currentMonth)}
+                className="px-5 py-2.5 rounded-xl text-sm font-bold text-white transition-all self-start sm:self-auto"
+                style={{
+                  background:paidThisMonth?'linear-gradient(135deg,#16a34a,#15803d)':curPartial?'linear-gradient(135deg,#d97706,#b45309)':'linear-gradient(135deg,#16a34a,#15803d)',
+                  boxShadow:'0 4px 12px rgba(22,163,74,0.25)',
+                }}>
+                {paidThisMonth?'Gérer le paiement':curPartial?'Compléter le paiement':'✓ Marquer payé'}
+              </button>
+            </div>
+
+            <div className="mb-4">
+              <p className="text-xs font-bold uppercase tracking-widest mb-2.5" style={{color:'#94a3b8'}}>Historique — 6 derniers mois</p>
+              <div className="flex gap-2 flex-wrap">
+                {lastMonths.map(({year,month})=>{
+                  const paid = monthTotal(cb,year,month);
+                  const price = Number(cb.monthly_price);
+                  const isFull = price>0 ? paid>=price : paid>0;
+                  const isPartial = paid>0 && !isFull;
+                  const isCur  = year===currentYear&&month===currentMonth;
+                  return (
+                    <button key={`${year}-${month}`}
+                      onClick={()=>openPayModal(cb,year,month)}
+                      className="flex flex-col items-center px-3 py-2 rounded-xl text-xs font-bold transition-all"
+                      style={{
+                        background:isFull?'#dcfce7':isPartial?'#fef3c7':'#f8fafc',
+                        border:`1px solid ${isFull?'#86efac':isPartial?'#fde68a':isCur?'#c4b5fd':'#e2e8f0'}`,
+                        color:isFull?'#16a34a':isPartial?'#d97706':isCur?'#7c3aed':'#94a3b8',
+                        minWidth:'58px',
+                      }}
+                      title={`${MONTHS_FR[month-1]} ${year} — ${isFull?'Payé':isPartial?'Partiel':'Non payé'}`}>
+                      <span>{MONTHS_FR[month-1]}</span>
+                      <span style={{fontSize:'10px',opacity:0.7}}>{year}</span>
+                      <span className="mt-0.5">{isFull?'✓':isPartial?'◐':'○'}</span>
+                      {paid>0&&(
+                        <span className="mt-0.5 text-[9px]" style={{color:isFull?'#16a34a':'#d97706'}}>
+                          {paid.toLocaleString('fr-FR')}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Paiements cash */}
+        <div>
+          <div className="flex items-center justify-between mb-2.5">
+            <p className="text-xs font-bold uppercase tracking-widest" style={{color:'#94a3b8'}}>Paiements en espèces</p>
+            <button onClick={()=>openCashModal(cb)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
+              style={{background:'#fef3c7',color:'#d97706',border:'1px solid #fde68a'}}
+              onMouseEnter={e=>e.currentTarget.style.background='#fde68a'}
+              onMouseLeave={e=>e.currentTarget.style.background='#fef3c7'}>
+              <PlusIcon/> Ajouter
+            </button>
+          </div>
+          {cashPayments.length===0 ? (
+            <p className="text-xs" style={{color:'#cbd5e1'}}>Aucun paiement en espèces enregistré.</p>
+          ) : (
+            <div className="space-y-2">
+              {cashPayments.map(cp=>(
+                <div key={cp.id} className="flex items-center justify-between flex-wrap gap-2 px-3 py-2.5 rounded-xl"
+                  style={{background:'#fffbeb',border:'1px solid #fde68a'}}>
+                  <div className="flex items-center gap-3">
+                    <span style={{color:'#d97706'}}><CashIcon/></span>
+                    <div>
+                      <span className="text-sm font-bold" style={{color:'#d97706'}}>{fmtAmount(cp.amount)}</span>
+                      {cp.description&&<span className="text-xs ml-2" style={{color:'#64748b'}}>{cp.description}</span>}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs" style={{color:'#94a3b8'}}>{new Date(cp.paid_at).toLocaleDateString('fr-FR')}</span>
+                    <button onClick={()=>setDeleteCashConfirm({cbId:cb.id,cashId:cp.id,amount:cp.amount})}
+                      className="w-6 h-6 rounded-lg flex items-center justify-center transition-all"
+                      style={{background:'#fee2e2',color:'#dc2626'}}
+                      onMouseEnter={e=>e.currentTarget.style.background='#fecaca'}
+                      onMouseLeave={e=>e.currentTarget.style.background='#fee2e2'}>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="w-3 h-3"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   if (loading) return (
     <div className="flex min-h-screen" style={{background:'#f1f5f9'}}>
@@ -301,17 +520,17 @@ export default function ClientDetailPage({ params }) {
               <h2 className="text-base font-bold" style={{color:'#0f172a'}}>
                 Chatbots
                 <span className="ml-2 px-2 py-0.5 rounded-full text-xs font-bold" style={{background:'#ede9fe',color:'#7c3aed'}}>
-                  {chatbots.length}
+                  {botItems.length}
                 </span>
               </h2>
-              <button onClick={openAddChatbot}
+              <button onClick={()=>openAddChatbot('chatbot')}
                 className="flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-bold text-white self-start"
                 style={{background:'linear-gradient(135deg,#7c3aed,#4f46e5)',boxShadow:'0 4px 12px rgba(124,58,237,0.25)'}}>
                 <PlusIcon/> Ajouter un chatbot
               </button>
             </div>
 
-            {chatbots.length===0 ? (
+            {botItems.length===0 ? (
               <div className="text-center py-16 rounded-2xl" style={{background:'#fff',border:'2px dashed #e2e8f0'}}>
                 <p className="text-3xl mb-3">🤖</p>
                 <p className="font-medium" style={{color:'#0f172a'}}>Aucun chatbot</p>
@@ -319,221 +538,36 @@ export default function ClientDetailPage({ params }) {
               </div>
             ) : (
               <div className="space-y-4">
-                {chatbots.map(cb => {
-                  const isExpired   = cb.subscription_end && new Date(cb.subscription_end)<now;
-                  const paidThisMonth = cb.paid_this_month;
-                  const cashPayments = cb.cash_payments??[];
-                  const curPaid = monthTotal(cb,currentYear,currentMonth);
-                  const curReste = Math.max(Number(cb.monthly_price)-curPaid,0);
-                  const curPartial = curPaid>0 && !paidThisMonth;
-                  const isCashType = cb.payment_type==='cash_once' || cb.payment_type==='cash_year';
-                  const cashPrice = Number(cb.monthly_price)||0;
-                  const cashPaid = cashTotal(cb);
-                  const cashFull = cashPrice>0 ? cashPaid>=cashPrice : cashPaid>0;
-                  const cashPartial = cashPaid>0 && !cashFull;
-                  const cashReste = Math.max(cashPrice-cashPaid,0);
+                {botItems.map(renderItem)}
+              </div>
+            )}
+          </div>
 
-                  return (
-                    <div key={cb.id} className="rounded-2xl p-4 md:p-5"
-                      style={{background:'#fff',border:`1px solid ${isExpired?'#fecaca':'#e2e8f0'}`,boxShadow:'0 1px 3px rgba(15,23,42,0.06)'}}>
+          {/* Applications */}
+          <div>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+              <h2 className="text-base font-bold" style={{color:'#0f172a'}}>
+                Applications
+                <span className="ml-2 px-2 py-0.5 rounded-full text-xs font-bold" style={{background:'#ede9fe',color:'#7c3aed'}}>
+                  {appItems.length}
+                </span>
+              </h2>
+              <button onClick={()=>openAddChatbot('application')}
+                className="flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-bold text-white self-start"
+                style={{background:'linear-gradient(135deg,#7c3aed,#4f46e5)',boxShadow:'0 4px 12px rgba(124,58,237,0.25)'}}>
+                <PlusIcon/> Ajouter une application
+              </button>
+            </div>
 
-                      {/* Top row */}
-                      <div className="flex items-start justify-between gap-3 mb-4">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="font-bold" style={{color:'#0f172a'}}>{cb.name}</h3>
-                            {isExpired&&<span className="px-2 py-0.5 rounded-full text-[10px] font-bold" style={{background:'#fee2e2',color:'#dc2626'}}>Expiré</span>}
-                          </div>
-                          <div className="flex items-center gap-3 flex-wrap">
-                            {cb.url&&<a href={cb.url} target="_blank" rel="noopener noreferrer"
-                              className="flex items-center gap-1 text-xs mt-1 hover:opacity-70" style={{color:'#3b82f6'}}>
-                              <LinkIcon/> {cb.url.length>45?cb.url.slice(0,45)+'…':cb.url}
-                            </a>}
-                            {cb.github_url&&<a href={cb.github_url} target="_blank" rel="noopener noreferrer"
-                              className="flex items-center gap-1 text-xs mt-1 hover:opacity-70" style={{color:'#64748b'}}>
-                              <GithubIcon/> GitHub
-                            </a>}
-                          </div>
-                          <div className="flex items-center gap-x-4 gap-y-1 mt-2 text-xs flex-wrap" style={{color:'#94a3b8'}}>
-                            <span>Début : <span style={{color:'#0f172a',fontWeight:600}}>{cb.subscription_start?new Date(cb.subscription_start).toLocaleDateString('fr-FR'):'—'}</span></span>
-                            <span>Fin : <span style={{color:cb.subscription_end?(isExpired?'#dc2626':'#0f172a'):'#94a3b8',fontWeight:cb.subscription_end?600:400}}>{cb.subscription_end?new Date(cb.subscription_end).toLocaleDateString('fr-FR'):'En cours'}</span></span>
-                            {Number(cb.monthly_price)>0&&<span>{cb.payment_type==='monthly'?'Prix':'Montant'} : <span style={{color:'#7c3aed',fontWeight:700}}>{Number(cb.monthly_price).toLocaleString('fr-FR')} FCFA{cb.payment_type==='monthly'?'/mois':''}</span></span>}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <button onClick={()=>openEditChatbot(cb)}
-                            className="w-8 h-8 rounded-lg flex items-center justify-center transition-all"
-                            style={{background:'#ede9fe',color:'#7c3aed'}}
-                            onMouseEnter={e=>e.currentTarget.style.background='#ddd6fe'}
-                            onMouseLeave={e=>e.currentTarget.style.background='#ede9fe'}><EditIcon/></button>
-                          <button onClick={()=>setDeleteChatbotConfirm(cb)}
-                            className="w-8 h-8 rounded-lg flex items-center justify-center transition-all"
-                            style={{background:'#fee2e2',color:'#dc2626'}}
-                            onMouseEnter={e=>e.currentTarget.style.background='#fecaca'}
-                            onMouseLeave={e=>e.currentTarget.style.background='#fee2e2'}><TrashIcon/></button>
-                        </div>
-                      </div>
-
-                      {/* Badge type paiement */}
-                      <div className="mb-3">
-                        {cb.payment_type==='cash_once' ? (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold"
-                            style={{background:'#dcfce7',color:'#16a34a',border:'1px solid #86efac'}}>
-                            💵 Cash unique (paiement définitif)
-                          </span>
-                        ) : cb.payment_type==='cash_year' ? (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold"
-                            style={{background:'#fef3c7',color:'#b45309',border:'1px solid #fde68a'}}>
-                            💵 Cash annuel{cb.subscription_end?' — expire le '+new Date(cb.subscription_end).toLocaleDateString('fr-FR'):''}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold"
-                            style={{background:'#ede9fe',color:'#7c3aed',border:'1px solid #ddd6fe'}}>
-                            Abonnement mensuel
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Section cash (unique / annuel) — avance / reste */}
-                      {isCashType && (
-                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-xl mb-4"
-                          style={{
-                            background:isExpired?'#fef2f2':cashFull?'#f0fdf4':cashPartial?'#fffbeb':'#fef2f2',
-                            border:`1px solid ${isExpired?'#fecaca':cashFull?'#bbf7d0':cashPartial?'#fde68a':'#fecaca'}`,
-                          }}>
-                          <div>
-                            <p className="text-xs font-bold uppercase tracking-widest" style={{color:'#94a3b8'}}>
-                              {cb.payment_type==='cash_once'?'Montant':'Abonnement annuel'}
-                            </p>
-                            <p className="font-bold text-sm mt-0.5" style={{color:isExpired?'#dc2626':cashFull?'#16a34a':cashPartial?'#d97706':'#dc2626'}}>
-                              {isExpired?'⚠ Expiré':cashFull?'✓ Payé':cashPartial?'◐ Paiement partiel':'✗ Non payé'}
-                            </p>
-                            <p className="text-xs mt-0.5" style={{color:'#94a3b8'}}>
-                              {cashPaid>0&&<span className="font-bold" style={{color:'#16a34a'}}>{fmtAmount(cashPaid)} versé{cashPaid?'s':''}</span>}
-                              {!cashFull&&cashPrice>0&&<span className="ml-2 font-bold" style={{color:'#d97706'}}>· reste {fmtAmount(cashReste)}</span>}
-                              {cashPaid===0&&cashPrice===0&&'Aucun montant défini'}
-                            </p>
-                          </div>
-                          <button onClick={()=>openCashModal(cb)}
-                            className="px-5 py-2.5 rounded-xl text-sm font-bold text-white transition-all self-start sm:self-auto"
-                            style={{
-                              background:cashFull?'linear-gradient(135deg,#16a34a,#15803d)':cashPartial?'linear-gradient(135deg,#d97706,#b45309)':'linear-gradient(135deg,#16a34a,#15803d)',
-                              boxShadow:'0 4px 12px rgba(22,163,74,0.25)',
-                            }}>
-                            {cashFull?'Gérer le paiement':cashPartial?'Compléter le paiement':'✓ Marquer payé'}
-                          </button>
-                        </div>
-                      )}
-
-                      {/* Section mensuelle */}
-                      {cb.payment_type==='monthly' && (
-                        <>
-                          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-xl mb-4"
-                            style={{
-                              background:paidThisMonth?'#f0fdf4':curPartial?'#fffbeb':'#fef2f2',
-                              border:`1px solid ${paidThisMonth?'#bbf7d0':curPartial?'#fde68a':'#fecaca'}`,
-                            }}>
-                            <div>
-                              <p className="text-xs font-bold uppercase tracking-widest" style={{color:'#94a3b8'}}>Mois en cours</p>
-                              <p className="font-bold text-sm mt-0.5" style={{color:paidThisMonth?'#16a34a':curPartial?'#d97706':'#dc2626'}}>
-                                {paidThisMonth?'✓ Payé':curPartial?'◐ Paiement partiel':'✗ Non payé'}
-                              </p>
-                              <p className="text-xs mt-0.5" style={{color:'#94a3b8'}}>
-                                {MONTHS_FR[currentMonth-1]} {currentYear}
-                                {curPaid>0&&<span className="ml-2 font-bold" style={{color:'#16a34a'}}>{fmtAmount(curPaid)} versé{curPaid?'s':''}</span>}
-                                {curPartial&&<span className="ml-2 font-bold" style={{color:'#d97706'}}>· reste {fmtAmount(curReste)}</span>}
-                              </p>
-                            </div>
-                            <button onClick={()=>openPayModal(cb,currentYear,currentMonth)}
-                              className="px-5 py-2.5 rounded-xl text-sm font-bold text-white transition-all self-start sm:self-auto"
-                              style={{
-                                background:paidThisMonth?'linear-gradient(135deg,#16a34a,#15803d)':curPartial?'linear-gradient(135deg,#d97706,#b45309)':'linear-gradient(135deg,#16a34a,#15803d)',
-                                boxShadow:'0 4px 12px rgba(22,163,74,0.25)',
-                              }}>
-                              {paidThisMonth?'Gérer le paiement':curPartial?'Compléter le paiement':'✓ Marquer payé'}
-                            </button>
-                          </div>
-
-                          <div className="mb-4">
-                            <p className="text-xs font-bold uppercase tracking-widest mb-2.5" style={{color:'#94a3b8'}}>Historique — 6 derniers mois</p>
-                            <div className="flex gap-2 flex-wrap">
-                              {lastMonths.map(({year,month})=>{
-                                const paid = monthTotal(cb,year,month);
-                                const price = Number(cb.monthly_price);
-                                const isFull = price>0 ? paid>=price : paid>0;
-                                const isPartial = paid>0 && !isFull;
-                                const isCur  = year===currentYear&&month===currentMonth;
-                                return (
-                                  <button key={`${year}-${month}`}
-                                    onClick={()=>openPayModal(cb,year,month)}
-                                    className="flex flex-col items-center px-3 py-2 rounded-xl text-xs font-bold transition-all"
-                                    style={{
-                                      background:isFull?'#dcfce7':isPartial?'#fef3c7':'#f8fafc',
-                                      border:`1px solid ${isFull?'#86efac':isPartial?'#fde68a':isCur?'#c4b5fd':'#e2e8f0'}`,
-                                      color:isFull?'#16a34a':isPartial?'#d97706':isCur?'#7c3aed':'#94a3b8',
-                                      minWidth:'58px',
-                                    }}
-                                    title={`${MONTHS_FR[month-1]} ${year} — ${isFull?'Payé':isPartial?'Partiel':'Non payé'}`}>
-                                    <span>{MONTHS_FR[month-1]}</span>
-                                    <span style={{fontSize:'10px',opacity:0.7}}>{year}</span>
-                                    <span className="mt-0.5">{isFull?'✓':isPartial?'◐':'○'}</span>
-                                    {paid>0&&(
-                                      <span className="mt-0.5 text-[9px]" style={{color:isFull?'#16a34a':'#d97706'}}>
-                                        {paid.toLocaleString('fr-FR')}
-                                      </span>
-                                    )}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        </>
-                      )}
-
-                      {/* Paiements cash */}
-                      <div>
-                        <div className="flex items-center justify-between mb-2.5">
-                          <p className="text-xs font-bold uppercase tracking-widest" style={{color:'#94a3b8'}}>Paiements en espèces</p>
-                          <button onClick={()=>openCashModal(cb)}
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
-                            style={{background:'#fef3c7',color:'#d97706',border:'1px solid #fde68a'}}
-                            onMouseEnter={e=>e.currentTarget.style.background='#fde68a'}
-                            onMouseLeave={e=>e.currentTarget.style.background='#fef3c7'}>
-                            <PlusIcon/> Ajouter
-                          </button>
-                        </div>
-                        {cashPayments.length===0 ? (
-                          <p className="text-xs" style={{color:'#cbd5e1'}}>Aucun paiement en espèces enregistré.</p>
-                        ) : (
-                          <div className="space-y-2">
-                            {cashPayments.map(cp=>(
-                              <div key={cp.id} className="flex items-center justify-between flex-wrap gap-2 px-3 py-2.5 rounded-xl"
-                                style={{background:'#fffbeb',border:'1px solid #fde68a'}}>
-                                <div className="flex items-center gap-3">
-                                  <span style={{color:'#d97706'}}><CashIcon/></span>
-                                  <div>
-                                    <span className="text-sm font-bold" style={{color:'#d97706'}}>{fmtAmount(cp.amount)}</span>
-                                    {cp.description&&<span className="text-xs ml-2" style={{color:'#64748b'}}>{cp.description}</span>}
-                                  </div>
-                                </div>
-                                <div className="flex items-center gap-3">
-                                  <span className="text-xs" style={{color:'#94a3b8'}}>{new Date(cp.paid_at).toLocaleDateString('fr-FR')}</span>
-                                  <button onClick={()=>setDeleteCashConfirm({cbId:cb.id,cashId:cp.id,amount:cp.amount})}
-                                    className="w-6 h-6 rounded-lg flex items-center justify-center transition-all"
-                                    style={{background:'#fee2e2',color:'#dc2626'}}
-                                    onMouseEnter={e=>e.currentTarget.style.background='#fecaca'}
-                                    onMouseLeave={e=>e.currentTarget.style.background='#fee2e2'}>
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="w-3 h-3"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                                  </button>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
+            {appItems.length===0 ? (
+              <div className="text-center py-16 rounded-2xl" style={{background:'#fff',border:'2px dashed #e2e8f0'}}>
+                <p className="text-3xl mb-3">📱</p>
+                <p className="font-medium" style={{color:'#0f172a'}}>Aucune application</p>
+                <p className="text-sm mt-1" style={{color:'#94a3b8'}}>Ajoutez une application pour commencer à suivre les abonnements.</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {appItems.map(renderItem)}
               </div>
             )}
           </div>
@@ -589,23 +623,31 @@ export default function ClientDetailPage({ params }) {
       </Modal>
 
       {/* Modal chatbot */}
-      <Modal isOpen={chatbotModal} onClose={()=>setChatbotModal(false)} title={editingChatbot?'Modifier le chatbot':'Ajouter un chatbot'} maxWidth="max-w-lg">
+      <Modal isOpen={chatbotModal} onClose={()=>setChatbotModal(false)}
+        title={editingChatbot?(chatbotForm.category==='application'?'Modifier l\'application':'Modifier le chatbot'):(chatbotForm.category==='application'?'Ajouter une application':'Ajouter un chatbot')}
+        maxWidth="max-w-lg">
         <form onSubmit={saveChatbot} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium mb-1.5" style={{color:'#64748b'}}>Nom du chatbot *</label>
+            <label className="block text-xs font-medium mb-1.5" style={{color:'#64748b'}}>
+              {chatbotForm.category==='application'?"Nom de l'application *":'Nom du chatbot *'}
+            </label>
             <input type="text" value={chatbotForm.name} onChange={e=>setChatbotForm({...chatbotForm,name:e.target.value})}
               required placeholder="Ex: GOAT, Major Pronostic..." style={INPUT} onFocus={onFocus} onBlur={onBlur}/>
           </div>
           <div>
-            <label className="block text-xs font-medium mb-1.5" style={{color:'#64748b'}}>Lien du chatbot</label>
+            <label className="block text-xs font-medium mb-1.5" style={{color:'#64748b'}}>
+              {chatbotForm.category==='application'?"Lien de l'application":'Lien du chatbot'}
+            </label>
             <input type="url" value={chatbotForm.url} onChange={e=>setChatbotForm({...chatbotForm,url:e.target.value})}
               placeholder="https://..." style={INPUT} onFocus={onFocus} onBlur={onBlur}/>
           </div>
-          <div>
-            <label className="block text-xs font-medium mb-1.5" style={{color:'#64748b'}}>Lien GitHub</label>
-            <input type="url" value={chatbotForm.github_url} onChange={e=>setChatbotForm({...chatbotForm,github_url:e.target.value})}
-              placeholder="https://github.com/..." style={INPUT} onFocus={onFocus} onBlur={onBlur}/>
-          </div>
+          {chatbotForm.category!=='application' && (
+            <div>
+              <label className="block text-xs font-medium mb-1.5" style={{color:'#64748b'}}>Lien GitHub</label>
+              <input type="url" value={chatbotForm.github_url} onChange={e=>setChatbotForm({...chatbotForm,github_url:e.target.value})}
+                placeholder="https://github.com/..." style={INPUT} onFocus={onFocus} onBlur={onBlur}/>
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium mb-1.5" style={{color:'#64748b'}}>Date de début *</label>
@@ -831,7 +873,7 @@ export default function ClientDetailPage({ params }) {
       </Modal>
 
       {/* Confirm suppression chatbot */}
-      <Modal isOpen={!!deleteChatbotConfirm} onClose={()=>setDeleteChatbotConfirm(null)} title="Supprimer le chatbot">
+      <Modal isOpen={!!deleteChatbotConfirm} onClose={()=>setDeleteChatbotConfirm(null)} title={deleteChatbotConfirm?.category==='application'?"Supprimer l'application":'Supprimer le chatbot'}>
         <p className="text-sm mb-1" style={{color:'#64748b'}}>
           Supprimer <span className="font-bold" style={{color:'#0f172a'}}>{deleteChatbotConfirm?.name}</span> ?
         </p>

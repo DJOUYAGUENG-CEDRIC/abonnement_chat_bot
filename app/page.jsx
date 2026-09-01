@@ -140,7 +140,7 @@ function DonutChart({ paid, pending, cashFixed }) {
         <circle cx="74" cy="74" r={R} fill="none" stroke="#d97706" strokeWidth="18"
           strokeDasharray={`${cL} ${C-cL}`} strokeDashoffset={start-pL-peL}/>
         <text x="74" y="68" textAnchor="middle" fill="#0f172a" fontSize="22" fontWeight="800">{paid+pending+cashFixed}</text>
-        <text x="74" y="85" textAnchor="middle" fill="#94a3b8" fontSize="10">chatbots</text>
+        <text x="74" y="85" textAnchor="middle" fill="#94a3b8" fontSize="10">abonnements</text>
       </svg>
       <div className="w-full space-y-3">
         {items.map(({color,label,count}) => (
@@ -299,7 +299,7 @@ export default function Dashboard() {
           ) : (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <StatCard icon="👥" label="Total clients" value={stats?.totalClients} color="#7c3aed"/>
-              <StatCard icon="🤖" label="Chatbots actifs" value={stats?.totalChatbots} color="#3b82f6"
+              <StatCard icon="🤖" label="Abonnements actifs" value={stats?.totalChatbots} color="#3b82f6"
                 sub={stats?.cashFixedCount?`dont ${stats.cashFixedCount} cash`:undefined}/>
               <StatCard icon="💰" label={`Revenus ${MO[now.getMonth()]}`} value={fmt(stats?.revenueThisMonth)}
                 color="#16a34a" trend={revTrend} sub={revTrend!=null?'vs mois précédent':undefined}/>
