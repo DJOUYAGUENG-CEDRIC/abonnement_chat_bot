@@ -66,8 +66,8 @@ export default function ApplicationsPage() {
     a.client_name.toLowerCase().includes(search.toLowerCase())
   );
   const monthlyApps = filtered.filter(a=>a.payment_type==='monthly');
-  const paidCount   = monthlyApps.filter(a=>a.paid_this_month).length;
-  const unpaidCount = monthlyApps.filter(a=>!a.paid_this_month).length;
+  const paidCount   = monthlyApps.filter(a=>a.cycle?.status==='paid').length;
+  const unpaidCount = monthlyApps.filter(a=>a.cycle?.status!=='paid').length;
 
   return (
     <div className="flex min-h-screen" style={{ background:'#f1f5f9' }}>
@@ -162,9 +162,13 @@ export default function ApplicationsPage() {
                     : cashPartial
                     ? <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#fef3c7',color:'#d97706',border:'1px solid #fde68a'}}>◐ Reste {cashReste.toLocaleString('fr-FR')}</span>
                     : <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#fee2e2',color:'#dc2626',border:'1px solid #fca5a5'}}>En attente</span>
-                  : a.paid_this_month
+                  : a.cycle?.status==='paid'
                   ? <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#dcfce7',color:'#16a34a',border:'1px solid #86efac'}}>✓ Payé</span>
-                  : <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#fee2e2',color:'#dc2626',border:'1px solid #fca5a5'}}>En attente</span>;
+                  : a.cycle?.status==='partial'
+                  ? <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#fffbeb',color:'#d97706',border:'1px solid #fde68a'}}>◐ Partiel</span>
+                  : a.cycle?.status==='overdue'
+                  ? <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#fee2e2',color:'#dc2626',border:'1px solid #fca5a5'}}>✗ En attente</span>
+                  : <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#fefce8',color:'#ca8a04',border:'1px solid #fde047'}}>○ Non payé</span>;
                 return (
                   <div key={a.id}>
                     {/* Desktop row */}

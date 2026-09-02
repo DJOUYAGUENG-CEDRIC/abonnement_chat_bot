@@ -1,5 +1,6 @@
 import { sql, ensureTables } from '@/lib/db';
 import { checkAuth } from '@/lib/auth';
+import { computeCycleStatus, toDateKey } from '@/lib/billing';
 
 export async function GET(request) {
   if (!checkAuth(request)) return Response.json({ error: 'Non autorisé.' }, { status: 401 });
@@ -19,34 +20,68 @@ export async function GET(request) {
       WHERE payment_type IN ('cash_once', 'cash_year')
         AND (subscription_end IS NULL OR subscription_end >= CURRENT_DATE)
     `;
-    const [{ count: paidThisMonth }] = await sql`
-      SELECT COUNT(*) AS count FROM chatbots cb
-      WHERE cb.payment_type = 'monthly'
-        AND (cb.subscription_end IS NULL OR cb.subscription_end >= CURRENT_DATE)
-        AND COALESCE((
-          SELECT SUM(p.amount) FROM payments p
-          WHERE p.chatbot_id = cb.id AND p.year = ${year} AND p.month = ${month}
-        ), 0) >= cb.monthly_price
-    `;
 
-    const pendingList = await sql`
-      SELECT cb.id AS chatbot_id, cb.name AS chatbot_name, cb.url,
-        cb.subscription_start, cb.subscription_end, cb.monthly_price,
-        cl.id AS client_id, cl.name AS client_name, cl.phone AS client_phone,
-        COALESCE((
-          SELECT SUM(p.amount) FROM payments p
-          WHERE p.chatbot_id = cb.id AND p.year = ${year} AND p.month = ${month}
-        ), 0) AS paid_amount
+    const monthlyBots = await sql`
+      SELECT cb.id AS chatbot_id, cb.name AS chatbot_name, cb.url, cb.monthly_price,
+        to_char(cb.subscription_start,'YYYY-MM-DD') AS subscription_start,
+        to_char(cb.subscription_end,'YYYY-MM-DD') AS subscription_end,
+        cl.id AS client_id, cl.name AS client_name, cl.phone AS client_phone
       FROM chatbots cb
       JOIN clients cl ON cl.id = cb.client_id
-      WHERE (cb.subscription_end IS NULL OR cb.subscription_end >= CURRENT_DATE)
-        AND cb.payment_type = 'monthly'
-        AND COALESCE((
-          SELECT SUM(p.amount) FROM payments p
-          WHERE p.chatbot_id = cb.id AND p.year = ${year} AND p.month = ${month}
-        ), 0) < cb.monthly_price
+      WHERE cb.payment_type = 'monthly'
+        AND (cb.subscription_end IS NULL OR cb.subscription_end >= CURRENT_DATE)
       ORDER BY cl.name, cb.name
     `;
+    const monthlyIds = monthlyBots.map(cb => cb.chatbot_id);
+    const cyclePayments = monthlyIds.length > 0 ? await sql`
+      SELECT chatbot_id, amount, to_char(cycle_start,'YYYY-MM-DD') AS cycle_start
+      FROM payments WHERE chatbot_id = ANY(${monthlyIds})
+    ` : [];
+    const paymentsByBot = {};
+    for (const p of cyclePayments) (paymentsByBot[p.chatbot_id] ??= []).push(p);
+
+    let paidThisMonth = 0;
+    const pendingList = [];
+    for (const cb of monthlyBots) {
+      const cycle = computeCycleStatus(cb.subscription_start, cb.monthly_price, paymentsByBot[cb.chatbot_id] || []);
+      if (cycle.status === 'paid') { paidThisMonth++; continue; }
+      pendingList.push({
+        ...cb, payment_type: 'monthly', paid_amount: cycle.paidAmount, cycle_status: cycle.status,
+        cycle_start: toDateKey(cycle.cycleStart), cycle_end: toDateKey(cycle.cycleEnd),
+        reste: cycle.reste,
+      });
+    }
+
+    const cashBots = await sql`
+      SELECT cb.id AS chatbot_id, cb.name AS chatbot_name, cb.url, cb.monthly_price, cb.payment_type,
+        to_char(cb.subscription_start,'YYYY-MM-DD') AS subscription_start,
+        to_char(cb.subscription_end,'YYYY-MM-DD') AS subscription_end,
+        cl.id AS client_id, cl.name AS client_name, cl.phone AS client_phone
+      FROM chatbots cb
+      JOIN clients cl ON cl.id = cb.client_id
+      WHERE cb.payment_type IN ('cash_once', 'cash_year')
+      ORDER BY cl.name, cb.name
+    `;
+    const cashIds = cashBots.map(cb => cb.chatbot_id);
+    const cashPays = cashIds.length > 0 ? await sql`
+      SELECT chatbot_id, amount FROM cash_payments WHERE chatbot_id = ANY(${cashIds})
+    ` : [];
+    const cashPaidByBot = {};
+    for (const p of cashPays) cashPaidByBot[p.chatbot_id] = (cashPaidByBot[p.chatbot_id] || 0) + Number(p.amount);
+
+    const todayKey = toDateKey(now);
+    for (const cb of cashBots) {
+      const price = Number(cb.monthly_price) || 0;
+      const paid = cashPaidByBot[cb.chatbot_id] || 0;
+      const full = price > 0 ? paid >= price : paid > 0;
+      if (full) continue;
+      const partial = paid > 0;
+      const isExpired = !!cb.subscription_end && cb.subscription_end < todayKey;
+      const status = partial ? 'partial' : isExpired ? 'overdue' : 'due';
+      pendingList.push({
+        ...cb, paid_amount: paid, cycle_status: status, reste: Math.max(price - paid, 0),
+      });
+    }
 
     const [{ total: totalPayments }] = await sql`SELECT COALESCE(SUM(amount),0) AS total FROM payments`;
     const [{ total: totalCash }] = await sql`SELECT COALESCE(SUM(amount),0) AS total FROM cash_payments`;

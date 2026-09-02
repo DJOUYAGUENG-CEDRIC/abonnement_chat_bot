@@ -1,14 +1,12 @@
 import { sql, ensureTables } from '@/lib/db';
 import { checkAuth } from '@/lib/auth';
+import { computeCycleStatus } from '@/lib/billing';
 
 export async function GET(request, { params }) {
   if (!checkAuth(request)) return Response.json({ error: 'Non autorisé.' }, { status: 401 });
   try {
     await ensureTables();
     const { id } = await params;
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = now.getMonth() + 1;
 
     const [client] = await sql`
       SELECT cl.*, ref.name AS referred_by_client_name
@@ -23,25 +21,30 @@ export async function GET(request, { params }) {
     `;
 
     const chatbots = await sql`
-      SELECT * FROM chatbots WHERE client_id = ${id} ORDER BY created_at ASC
+      SELECT id, client_id, name, url, github_url, category, payment_type, monthly_price,
+        to_char(subscription_start,'YYYY-MM-DD') AS subscription_start,
+        to_char(subscription_end,'YYYY-MM-DD') AS subscription_end,
+        created_at, updated_at
+      FROM chatbots WHERE client_id = ${id} ORDER BY created_at ASC
     `;
 
     const chatbotsWithPayments = await Promise.all(chatbots.map(async (cb) => {
       const payments = await sql`
-        SELECT id, year, month, amount, description, paid_at FROM payments
+        SELECT id, amount, description, paid_at, to_char(cycle_start,'YYYY-MM-DD') AS cycle_start
+        FROM payments
         WHERE chatbot_id = ${cb.id}
-        ORDER BY year DESC, month DESC, paid_at DESC
+        ORDER BY paid_at DESC
       `;
       const cash_payments = await sql`
         SELECT id, amount, description, paid_at FROM cash_payments
         WHERE chatbot_id = ${cb.id}
         ORDER BY paid_at DESC
       `;
-      const paid_this_month_amount = payments
-        .filter(p => Number(p.year) === year && Number(p.month) === month)
-        .reduce((sum, p) => sum + Number(p.amount), 0);
-      const paid_this_month = paid_this_month_amount >= Number(cb.monthly_price);
-      return { ...cb, payments, cash_payments, paid_this_month, paid_this_month_amount };
+      let cycle = null;
+      if (cb.payment_type === 'monthly') {
+        cycle = computeCycleStatus(cb.subscription_start, cb.monthly_price, payments);
+      }
+      return { ...cb, payments, cash_payments, cycle };
     }));
 
     return Response.json({ client, referredClients, chatbots: chatbotsWithPayments });

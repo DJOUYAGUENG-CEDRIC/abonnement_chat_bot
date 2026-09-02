@@ -243,11 +243,15 @@ export default function Dashboard() {
   const togglePay = async (item) => {
     if (togglingId) return;
     setTogglingId(item.chatbot_id);
-    const n = new Date();
-    const remaining = Math.max(Number(item.monthly_price) - Number(item.paid_amount ?? 0), 0);
-    await fetch(`/api/chatbots/${item.chatbot_id}/payments`, {
+    const remaining = Math.max(Number(item.reste ?? item.monthly_price), 0);
+    const isCash = item.payment_type === 'cash_once' || item.payment_type === 'cash_year';
+    const url = isCash ? `/api/chatbots/${item.chatbot_id}/cash-payments` : `/api/chatbots/${item.chatbot_id}/payments`;
+    const body = isCash
+      ? { amount: remaining, description: 'Paiement rapide' }
+      : { cycle_start: item.cycle_start, amount: remaining, description: 'Paiement rapide' };
+    await fetch(url, {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ year:n.getFullYear(), month:n.getMonth()+1, amount: remaining, description: 'Paiement rapide' }),
+      body: JSON.stringify(body),
     });
     await load();
     setTogglingId(null);
@@ -359,7 +363,7 @@ export default function Dashboard() {
             <div>
               <div className="flex items-center gap-2 mb-3">
                 <span className="w-2 h-2 rounded-full pulse-dot" style={{background:'#dc2626'}}/>
-                <h2 className="text-sm font-bold" style={{color:'#0f172a'}}>À régler ce mois</h2>
+                <h2 className="text-sm font-bold" style={{color:'#0f172a'}}>À régler</h2>
                 <span className="px-2 py-0.5 rounded-full text-xs font-bold" style={{background:'#fee2e2',color:'#dc2626'}}>
                   {stats.pendingList.length}
                 </span>
@@ -372,6 +376,15 @@ export default function Dashboard() {
                   <span className="col-span-2 text-right">Action</span>
                 </div>
                 {stats.pendingList.map((item,i)=>{
+                  const isOverdue = item.cycle_status === 'overdue';
+                  const statusBadge = (
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0"
+                      style={isOverdue
+                        ? {background:'#fee2e2',color:'#dc2626'}
+                        : {background:'#fefce8',color:'#ca8a04'}}>
+                      {isOverdue?'En attente':'Non payé'}
+                    </span>
+                  );
                   const payBtn = (
                     <button onClick={()=>togglePay(item)} disabled={togglingId===item.chatbot_id}
                       className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all disabled:opacity-50 shrink-0"
@@ -393,9 +406,10 @@ export default function Dashboard() {
                             {item.client_name}
                           </Link>
                         </div>
-                        <div className="col-span-3 text-sm flex items-center gap-1.5" style={{color:'#0f172a'}}>
+                        <div className="col-span-3 text-sm flex items-center gap-1.5 flex-wrap" style={{color:'#0f172a'}}>
                           {item.chatbot_name}
                           {item.url&&<a href={item.url} target="_blank" rel="noopener noreferrer" className="hover:opacity-70 text-xs" style={{color:'#3b82f6'}}>↗</a>}
+                          {statusBadge}
                         </div>
                         <div className="col-span-2 text-sm" style={{color:'#64748b'}}>{item.client_phone}</div>
                         <div className="col-span-2 text-xs" style={{color:'#94a3b8'}}>
@@ -413,6 +427,7 @@ export default function Dashboard() {
                           </Link>
                           <p className="text-xs mt-0.5 truncate" style={{color:'#0f172a'}}>{item.chatbot_name}</p>
                           <p className="text-xs mt-0.5" style={{color:'#94a3b8'}}>{item.client_phone}</p>
+                          <div className="mt-1">{statusBadge}</div>
                         </div>
                         {payBtn}
                       </div>
@@ -427,8 +442,8 @@ export default function Dashboard() {
             <div className="rounded-2xl p-6 text-center"
               style={{background:'#f0fdf4',border:'1px solid #bbf7d0'}}>
               <p className="text-3xl mb-2">🎉</p>
-              <p className="font-bold text-sm" style={{color:'#15803d'}}>Tous les abonnements mensuels sont à jour !</p>
-              <p className="text-xs mt-1" style={{color:'#64748b'}}>Pour {moLabel}.</p>
+              <p className="font-bold text-sm" style={{color:'#15803d'}}>Tous les abonnements sont à jour !</p>
+              <p className="text-xs mt-1" style={{color:'#64748b'}}>Aucun paiement en attente.</p>
             </div>
           )}
         </div>

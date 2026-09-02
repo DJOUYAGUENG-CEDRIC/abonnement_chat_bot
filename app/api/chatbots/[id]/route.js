@@ -19,7 +19,10 @@ export async function PUT(request, { params }) {
           subscription_start = ${subscription_start}, subscription_end = ${subscription_end},
           monthly_price = ${monthly_price}, payment_type = ${ptype}, updated_at = NOW()
       WHERE id = ${id}
-      RETURNING *
+      RETURNING id, client_id, name, url, github_url, category, payment_type, monthly_price,
+        to_char(subscription_start,'YYYY-MM-DD') AS subscription_start,
+        to_char(subscription_end,'YYYY-MM-DD') AS subscription_end,
+        created_at, updated_at
     `;
     if (!chatbot) return Response.json({ error: 'Chatbot introuvable.' }, { status: 404 });
     return Response.json({ chatbot });

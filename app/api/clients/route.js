@@ -1,35 +1,70 @@
 import { sql, ensureTables } from '@/lib/db';
 import { checkAuth } from '@/lib/auth';
+import { computeCycleStatus } from '@/lib/billing';
 
 export async function GET(request) {
   if (!checkAuth(request)) return Response.json({ error: 'Non autorisé.' }, { status: 401 });
   try {
     await ensureTables();
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = now.getMonth() + 1;
 
     const clients = await sql`
       SELECT
         cl.id, cl.name, cl.phone, cl.notes, cl.created_at,
-        cl.referred_by_id, cl.referred_by_name, ref.name AS referred_by_client_name,
-        COUNT(cb.id)::int AS chatbot_count,
-        SUM(cb.monthly_price)::numeric AS total_price,
-        COUNT(CASE WHEN cb.id IS NOT NULL AND (cb.subscription_end IS NULL OR cb.subscription_end >= CURRENT_DATE) THEN 1 END)::int AS active_chatbots,
-        COUNT(CASE WHEN cb.id IS NOT NULL AND (cb.subscription_end IS NULL OR cb.subscription_end >= CURRENT_DATE)
-          AND (
-            (cb.payment_type = 'monthly' AND COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.chatbot_id = cb.id AND p.year = ${year} AND p.month = ${month}), 0) >= cb.monthly_price)
-            OR
-            (cb.payment_type IN ('cash_once', 'cash_year') AND COALESCE((SELECT SUM(cp.amount) FROM cash_payments cp WHERE cp.chatbot_id = cb.id), 0) >= cb.monthly_price)
-          )
-          THEN 1 END)::int AS paid_chatbots
+        cl.referred_by_id, cl.referred_by_name, ref.name AS referred_by_client_name
       FROM clients cl
-      LEFT JOIN chatbots cb ON cb.client_id = cl.id
       LEFT JOIN clients ref ON ref.id = cl.referred_by_id
-      GROUP BY cl.id, ref.name
       ORDER BY cl.name
     `;
-    return Response.json({ clients });
+
+    const chatbots = await sql`
+      SELECT id, client_id, payment_type, monthly_price,
+        to_char(subscription_start,'YYYY-MM-DD') AS subscription_start,
+        subscription_end,
+        (subscription_end IS NULL OR subscription_end >= CURRENT_DATE) AS is_active,
+        COALESCE((SELECT SUM(cp.amount) FROM cash_payments cp WHERE cp.chatbot_id = chatbots.id), 0) AS cash_paid_amount
+      FROM chatbots
+    `;
+
+    const monthlyIds = chatbots.filter(cb => cb.payment_type === 'monthly').map(cb => cb.id);
+    const payments = monthlyIds.length > 0 ? await sql`
+      SELECT chatbot_id, amount, to_char(cycle_start,'YYYY-MM-DD') AS cycle_start
+      FROM payments WHERE chatbot_id = ANY(${monthlyIds})
+    ` : [];
+    const paymentsByBot = {};
+    for (const p of payments) (paymentsByBot[p.chatbot_id] ??= []).push(p);
+
+    const byClient = {};
+    for (const cb of chatbots) {
+      let status = 'due';
+      if (cb.payment_type === 'monthly') {
+        status = computeCycleStatus(cb.subscription_start, cb.monthly_price, paymentsByBot[cb.id] || []).status;
+      } else {
+        const price = Number(cb.monthly_price) || 0;
+        const paid = Number(cb.cash_paid_amount) || 0;
+        status = (price > 0 ? paid >= price : paid > 0) ? 'paid' : (paid > 0 ? 'partial' : 'due');
+      }
+      const entry = byClient[cb.client_id] ??= { chatbot_count: 0, total_price: 0, active_chatbots: 0, paid_chatbots: 0, overdue_chatbots: 0, due_chatbots: 0 };
+      entry.chatbot_count += 1;
+      entry.total_price += Number(cb.monthly_price) || 0;
+      if (cb.is_active) {
+        entry.active_chatbots += 1;
+        if (status === 'paid') entry.paid_chatbots += 1;
+        else if (status === 'overdue') entry.overdue_chatbots += 1;
+        else entry.due_chatbots += 1;
+      }
+    }
+
+    const result = clients.map(cl => ({
+      ...cl,
+      chatbot_count: byClient[cl.id]?.chatbot_count ?? 0,
+      total_price: byClient[cl.id]?.total_price ?? null,
+      active_chatbots: byClient[cl.id]?.active_chatbots ?? 0,
+      paid_chatbots: byClient[cl.id]?.paid_chatbots ?? 0,
+      overdue_chatbots: byClient[cl.id]?.overdue_chatbots ?? 0,
+      due_chatbots: byClient[cl.id]?.due_chatbots ?? 0,
+    }));
+
+    return Response.json({ clients: result });
   } catch (err) {
     return Response.json({ error: err.message }, { status: 500 });
   }

@@ -1,21 +1,24 @@
 import { sql, ensureTables } from '@/lib/db';
 import { checkAuth } from '@/lib/auth';
+import { toDateKey } from '@/lib/billing';
 
 export async function POST(request, { params }) {
   if (!checkAuth(request)) return Response.json({ error: 'Non autorisé.' }, { status: 401 });
   try {
     await ensureTables();
     const { id } = await params;
-    const { year, month, amount = 0, description = '' } = await request.json();
-    if (!year || !month) {
-      return Response.json({ error: 'Année et mois requis.' }, { status: 400 });
+    const { cycle_start, amount = 0, description = '' } = await request.json();
+    if (!cycle_start) {
+      return Response.json({ error: 'Cycle de facturation requis.' }, { status: 400 });
     }
     if (!amount || Number(amount) <= 0) {
       return Response.json({ error: 'Montant requis.' }, { status: 400 });
     }
+    const csKey = toDateKey(cycle_start);
+    const [y, m] = csKey.split('-');
     const [payment] = await sql`
-      INSERT INTO payments (chatbot_id, year, month, amount, description)
-      VALUES (${id}, ${year}, ${month}, ${amount}, ${description.trim()})
+      INSERT INTO payments (chatbot_id, year, month, amount, description, cycle_start)
+      VALUES (${id}, ${Number(y)}, ${Number(m)}, ${amount}, ${description.trim()}, ${csKey})
       RETURNING *
     `;
     return Response.json({ payment }, { status: 201 });

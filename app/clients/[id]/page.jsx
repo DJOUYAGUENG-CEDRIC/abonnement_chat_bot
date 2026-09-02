@@ -5,8 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Sidebar from '@/components/Sidebar';
 import Modal from '@/components/Modal';
-
-const MONTHS_FR = ['Jan','Fév','Mar','Avr','Mai','Jun','Jul','Aoû','Sep','Oct','Nov','Déc'];
+import { getRecentCycles, toDateKey } from '@/lib/billing';
 
 const INPUT = {
   background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px',
@@ -16,20 +15,26 @@ const SELECT = { ...INPUT, cursor: 'pointer', colorScheme: 'light' };
 const onFocus = e => { e.target.style.borderColor = '#7c3aed'; e.target.style.boxShadow = '0 0 0 3px rgba(124,58,237,0.1)'; };
 const onBlur  = e => { e.target.style.borderColor = '#e2e8f0'; e.target.style.boxShadow = 'none'; };
 
-function getLastMonths(n) {
-  const res = [];
-  const now = new Date();
-  for (let i = 0; i < n; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth()-i, 1);
-    res.push({ year: d.getFullYear(), month: d.getMonth()+1 });
-  }
-  return res;
-}
 function fmtAmount(v) {
   const n = Number(v);
   if (!n) return '';
   return n.toLocaleString('fr-FR') + ' FCFA';
 }
+function fmtCycleDate(d) {
+  return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
+}
+const STATUS_STYLE = {
+  paid:    { label: '✓ Payé',           color: '#16a34a', bg: '#f0fdf4', border: '#bbf7d0' },
+  partial: { label: '◐ Paiement partiel', color: '#d97706', bg: '#fffbeb', border: '#fde68a' },
+  due:     { label: '○ Non payé',        color: '#ca8a04', bg: '#fefce8', border: '#fde047' },
+  overdue: { label: '✗ En attente',      color: '#dc2626', bg: '#fef2f2', border: '#fecaca' },
+};
+const STATUS_BTN = {
+  paid: { label: 'Gérer le paiement', gradient: 'linear-gradient(135deg,#16a34a,#15803d)' },
+  partial: { label: 'Compléter le paiement', gradient: 'linear-gradient(135deg,#d97706,#b45309)' },
+  due: { label: '✓ Marquer payé', gradient: 'linear-gradient(135deg,#ca8a04,#a16207)' },
+  overdue: { label: '⚠ Régulariser', gradient: 'linear-gradient(135deg,#dc2626,#b91c1c)' },
+};
 
 function EditIcon()  { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="w-4 h-4"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>; }
 function TrashIcon() { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="w-4 h-4"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>; }
@@ -59,7 +64,7 @@ export default function ClientDetailPage({ params }) {
   const [chatbotForm,        setChatbotForm]        = useState({ name:'', url:'', github_url:'', category:'chatbot', subscription_start:'', subscription_end:'', monthly_price:'', payment_type:'monthly' });
   const [deleteChatbotConfirm,setDeleteChatbotConfirm] = useState(null);
 
-  const [payModal, setPayModal] = useState(null); // { cb, year, month }
+  const [payModal, setPayModal] = useState(null); // { cb, cycleStart, cycleEnd }
   const [payForm,  setPayForm]  = useState({ price:'', amount:'', description:'' });
   const [deletePaymentConfirm, setDeletePaymentConfirm] = useState(null);
   const [cashModal,     setCashModal]     = useState(null);
@@ -123,19 +128,19 @@ export default function ClientDetailPage({ params }) {
   };
   const deleteChatbot = async cbId => { await fetch(`/api/chatbots/${cbId}`,{method:'DELETE'}); setDeleteChatbotConfirm(null); fetchData(); };
 
-  /* Paiements mensuels */
-  const monthPayments = (cb, year, month) => (cb.payments??[]).filter(p=>Number(p.year)===year&&Number(p.month)===month);
-  const monthTotal = (cb, year, month) => monthPayments(cb,year,month).reduce((s,p)=>s+Number(p.amount),0);
+  /* Paiements mensuels (cycles glissants de 30 jours par chatbot) */
+  const cyclePayments = (cb, cycleStart) => (cb.payments??[]).filter(p => p.cycle_start && toDateKey(p.cycle_start) === toDateKey(cycleStart));
+  const cyclePaymentsTotal = (cb, cycleStart) => cyclePayments(cb, cycleStart).reduce((s,p)=>s+Number(p.amount),0);
 
-  const openPayModal = (cb, year, month) => {
-    setPayModal({ cb, year, month });
+  const openPayModal = (cb, cycleStart, cycleEnd) => {
+    setPayModal({ cb, cycleStart: toDateKey(cycleStart), cycleEnd: toDateKey(cycleEnd) });
     setPayForm({ price: cb.monthly_price??'', amount:'', description:'' });
   };
 
   const addInstallment = async e => {
     e.preventDefault();
     setSaving(true);
-    const { cb, year, month } = payModal;
+    const { cb, cycleStart, cycleEnd } = payModal;
     const newPrice = Number(payForm.price)||0;
     if (newPrice !== Number(cb.monthly_price)) {
       await fetch(`/api/chatbots/${cb.id}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({
@@ -148,14 +153,14 @@ export default function ClientDetailPage({ params }) {
     const amt = Number(payForm.amount)||0;
     if (amt>0) {
       await fetch(`/api/chatbots/${cb.id}/payments`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-        year, month, amount:amt, description:payForm.description,
+        cycle_start: cycleStart, amount:amt, description:payForm.description,
       })});
     }
     const data = await fetchData();
     setSaving(false);
     const updatedCb = data?.chatbots?.find(c=>c.id===cb.id);
     if (updatedCb) {
-      setPayModal(m => (m && m.cb.id===cb.id && m.year===year && m.month===month) ? { cb:updatedCb, year, month } : m);
+      setPayModal(m => (m && m.cb.id===cb.id && m.cycleStart===cycleStart) ? { cb:updatedCb, cycleStart, cycleEnd } : m);
       setPayForm({ price:updatedCb.monthly_price??'', amount:'', description:'' });
     }
   };
@@ -217,25 +222,26 @@ export default function ClientDetailPage({ params }) {
   };
 
   const now = new Date();
-  const currentYear  = now.getFullYear();
-  const currentMonth = now.getMonth()+1;
-  const lastMonths   = getLastMonths(6);
   const botItems = chatbots.filter(cb=>cb.category!=='application');
   const appItems = chatbots.filter(cb=>cb.category==='application');
 
   const renderItem = (cb) => {
     const isExpired   = cb.subscription_end && new Date(cb.subscription_end)<now;
-    const paidThisMonth = cb.paid_this_month;
     const cashPayments = cb.cash_payments??[];
-    const curPaid = monthTotal(cb,currentYear,currentMonth);
-    const curReste = Math.max(Number(cb.monthly_price)-curPaid,0);
-    const curPartial = curPaid>0 && !paidThisMonth;
+    const cycle = cb.cycle; // { status, cycleStart, cycleEnd, paidAmount, reste }
+    const cycleStatus = cycle?.status;
+    const cycleSty = STATUS_STYLE[cycleStatus] || STATUS_STYLE.due;
+    const cycleBtn = STATUS_BTN[cycleStatus] || STATUS_BTN.due;
+    const recentCycles = cb.payment_type==='monthly' ? getRecentCycles(cb.subscription_start, cb.monthly_price, cb.payments, 6) : [];
     const isCashType = cb.payment_type==='cash_once' || cb.payment_type==='cash_year';
     const cashPrice = Number(cb.monthly_price)||0;
     const cashPaid = cashTotal(cb);
     const cashFull = cashPrice>0 ? cashPaid>=cashPrice : cashPaid>0;
     const cashPartial = cashPaid>0 && !cashFull;
     const cashReste = Math.max(cashPrice-cashPaid,0);
+    const cashStatus = cashFull ? 'paid' : cashPartial ? 'partial' : isExpired ? 'overdue' : 'due';
+    const cashSty = STATUS_STYLE[cashStatus];
+    const cashBtn = STATUS_BTN[cashStatus];
 
     return (
       <div key={cb.id} className="rounded-2xl p-4 md:p-5"
@@ -301,16 +307,13 @@ export default function ClientDetailPage({ params }) {
         {/* Section cash (unique / annuel) — avance / reste */}
         {isCashType && (
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-xl mb-4"
-            style={{
-              background:isExpired?'#fef2f2':cashFull?'#f0fdf4':cashPartial?'#fffbeb':'#fef2f2',
-              border:`1px solid ${isExpired?'#fecaca':cashFull?'#bbf7d0':cashPartial?'#fde68a':'#fecaca'}`,
-            }}>
+            style={{ background: cashSty.bg, border: `1px solid ${cashSty.border}` }}>
             <div>
               <p className="text-xs font-bold uppercase tracking-widest" style={{color:'#94a3b8'}}>
                 {cb.payment_type==='cash_once'?'Montant':'Abonnement annuel'}
               </p>
-              <p className="font-bold text-sm mt-0.5" style={{color:isExpired?'#dc2626':cashFull?'#16a34a':cashPartial?'#d97706':'#dc2626'}}>
-                {isExpired?'⚠ Expiré':cashFull?'✓ Payé':cashPartial?'◐ Paiement partiel':'✗ Non payé'}
+              <p className="font-bold text-sm mt-0.5" style={{color:cashSty.color}}>
+                {isExpired && cashStatus!=='paid' ? '⚠ Expiré' : cashSty.label}
               </p>
               <p className="text-xs mt-0.5" style={{color:'#94a3b8'}}>
                 {cashPaid>0&&<span className="font-bold" style={{color:'#16a34a'}}>{fmtAmount(cashPaid)} versé{cashPaid?'s':''}</span>}
@@ -320,70 +323,55 @@ export default function ClientDetailPage({ params }) {
             </div>
             <button onClick={()=>openCashModal(cb)}
               className="px-5 py-2.5 rounded-xl text-sm font-bold text-white transition-all self-start sm:self-auto"
-              style={{
-                background:cashFull?'linear-gradient(135deg,#16a34a,#15803d)':cashPartial?'linear-gradient(135deg,#d97706,#b45309)':'linear-gradient(135deg,#16a34a,#15803d)',
-                boxShadow:'0 4px 12px rgba(22,163,74,0.25)',
-              }}>
-              {cashFull?'Gérer le paiement':cashPartial?'Compléter le paiement':'✓ Marquer payé'}
+              style={{ background: cashBtn.gradient, boxShadow: '0 4px 12px rgba(22,163,74,0.25)' }}>
+              {cashBtn.label}
             </button>
           </div>
         )}
 
-        {/* Section mensuelle */}
-        {cb.payment_type==='monthly' && (
+        {/* Section mensuelle (cycle glissant de 30 jours) */}
+        {cb.payment_type==='monthly' && cycle && (
           <>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-xl mb-4"
-              style={{
-                background:paidThisMonth?'#f0fdf4':curPartial?'#fffbeb':'#fef2f2',
-                border:`1px solid ${paidThisMonth?'#bbf7d0':curPartial?'#fde68a':'#fecaca'}`,
-              }}>
+              style={{ background: cycleSty.bg, border: `1px solid ${cycleSty.border}` }}>
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest" style={{color:'#94a3b8'}}>Mois en cours</p>
-                <p className="font-bold text-sm mt-0.5" style={{color:paidThisMonth?'#16a34a':curPartial?'#d97706':'#dc2626'}}>
-                  {paidThisMonth?'✓ Payé':curPartial?'◐ Paiement partiel':'✗ Non payé'}
-                </p>
+                <p className="text-xs font-bold uppercase tracking-widest" style={{color:'#94a3b8'}}>Cycle en cours</p>
+                <p className="font-bold text-sm mt-0.5" style={{color:cycleSty.color}}>{cycleSty.label}</p>
                 <p className="text-xs mt-0.5" style={{color:'#94a3b8'}}>
-                  {MONTHS_FR[currentMonth-1]} {currentYear}
-                  {curPaid>0&&<span className="ml-2 font-bold" style={{color:'#16a34a'}}>{fmtAmount(curPaid)} versé{curPaid?'s':''}</span>}
-                  {curPartial&&<span className="ml-2 font-bold" style={{color:'#d97706'}}>· reste {fmtAmount(curReste)}</span>}
+                  Depuis le {fmtCycleDate(cycle.cycleStart)}
+                  {cycle.paidAmount>0&&<span className="ml-2 font-bold" style={{color:'#16a34a'}}>{fmtAmount(cycle.paidAmount)} versé(s)</span>}
+                  {cycle.reste>0&&<span className="ml-2 font-bold" style={{color:cycleSty.color}}>· reste {fmtAmount(cycle.reste)}</span>}
                 </p>
               </div>
-              <button onClick={()=>openPayModal(cb,currentYear,currentMonth)}
+              <button onClick={()=>openPayModal(cb,cycle.cycleStart,cycle.cycleEnd)}
                 className="px-5 py-2.5 rounded-xl text-sm font-bold text-white transition-all self-start sm:self-auto"
-                style={{
-                  background:paidThisMonth?'linear-gradient(135deg,#16a34a,#15803d)':curPartial?'linear-gradient(135deg,#d97706,#b45309)':'linear-gradient(135deg,#16a34a,#15803d)',
-                  boxShadow:'0 4px 12px rgba(22,163,74,0.25)',
-                }}>
-                {paidThisMonth?'Gérer le paiement':curPartial?'Compléter le paiement':'✓ Marquer payé'}
+                style={{ background: cycleBtn.gradient, boxShadow: '0 4px 12px rgba(22,163,74,0.25)' }}>
+                {cycleBtn.label}
               </button>
             </div>
 
             <div className="mb-4">
-              <p className="text-xs font-bold uppercase tracking-widest mb-2.5" style={{color:'#94a3b8'}}>Historique — 6 derniers mois</p>
+              <p className="text-xs font-bold uppercase tracking-widest mb-2.5" style={{color:'#94a3b8'}}>Historique — 6 derniers cycles (30 jours)</p>
               <div className="flex gap-2 flex-wrap">
-                {lastMonths.map(({year,month})=>{
-                  const paid = monthTotal(cb,year,month);
-                  const price = Number(cb.monthly_price);
-                  const isFull = price>0 ? paid>=price : paid>0;
-                  const isPartial = paid>0 && !isFull;
-                  const isCur  = year===currentYear&&month===currentMonth;
+                {recentCycles.map(c=>{
+                  const status = c.full ? 'paid' : c.partial ? 'partial' : c.isCurrent ? 'due' : 'overdue';
+                  const sty = STATUS_STYLE[status];
                   return (
-                    <button key={`${year}-${month}`}
-                      onClick={()=>openPayModal(cb,year,month)}
+                    <button key={c.index}
+                      onClick={()=>openPayModal(cb,c.cycleStart,c.cycleEnd)}
                       className="flex flex-col items-center px-3 py-2 rounded-xl text-xs font-bold transition-all"
                       style={{
-                        background:isFull?'#dcfce7':isPartial?'#fef3c7':'#f8fafc',
-                        border:`1px solid ${isFull?'#86efac':isPartial?'#fde68a':isCur?'#c4b5fd':'#e2e8f0'}`,
-                        color:isFull?'#16a34a':isPartial?'#d97706':isCur?'#7c3aed':'#94a3b8',
-                        minWidth:'58px',
+                        background: status==='due' ? '#f8fafc' : sty.bg,
+                        border: `1px solid ${status==='due' && !c.isCurrent ? '#e2e8f0' : sty.border}`,
+                        color: status==='due' ? (c.isCurrent?'#7c3aed':'#94a3b8') : sty.color,
+                        minWidth:'64px',
                       }}
-                      title={`${MONTHS_FR[month-1]} ${year} — ${isFull?'Payé':isPartial?'Partiel':'Non payé'}`}>
-                      <span>{MONTHS_FR[month-1]}</span>
-                      <span style={{fontSize:'10px',opacity:0.7}}>{year}</span>
-                      <span className="mt-0.5">{isFull?'✓':isPartial?'◐':'○'}</span>
-                      {paid>0&&(
-                        <span className="mt-0.5 text-[9px]" style={{color:isFull?'#16a34a':'#d97706'}}>
-                          {paid.toLocaleString('fr-FR')}
+                      title={`${fmtCycleDate(c.cycleStart)} — ${sty.label}`}>
+                      <span>{fmtCycleDate(c.cycleStart)}</span>
+                      <span className="mt-0.5">{c.full?'✓':c.partial?'◐':status==='overdue'?'✗':'○'}</span>
+                      {c.paid>0&&(
+                        <span className="mt-0.5 text-[9px]" style={{color:c.full?'#16a34a':'#d97706'}}>
+                          {c.paid.toLocaleString('fr-FR')}
                         </span>
                       )}
                     </button>
@@ -693,22 +681,22 @@ export default function ClientDetailPage({ params }) {
       {/* Modal gestion paiement mensuel */}
       <Modal isOpen={!!payModal} onClose={()=>setPayModal(null)} title={payModal?`Paiement — ${payModal.cb.name}`:''} maxWidth="max-w-lg">
         {payModal && (() => {
-          const paidSoFar = monthTotal(payModal.cb, payModal.year, payModal.month);
+          const paidSoFar = cyclePaymentsTotal(payModal.cb, payModal.cycleStart);
           const priceVal = Number(payForm.price)||0;
           const reste = Math.max(priceVal-paidSoFar,0);
           const overpaid = paidSoFar>priceVal ? paidSoFar-priceVal : 0;
-          const list = monthPayments(payModal.cb, payModal.year, payModal.month);
+          const list = cyclePayments(payModal.cb, payModal.cycleStart);
           return (
             <div className="space-y-4">
               <p className="text-sm" style={{color:'#64748b'}}>
-                Mois : <span className="font-bold" style={{color:'#0f172a'}}>{MONTHS_FR[payModal.month-1]} {payModal.year}</span>
+                Cycle : <span className="font-bold" style={{color:'#0f172a'}}>{fmtCycleDate(payModal.cycleStart)} → {fmtCycleDate(payModal.cycleEnd)}</span>
               </p>
 
               <div>
                 <label className="block text-xs font-medium mb-1.5" style={{color:'#64748b'}}>Prix mensuel (FCFA)</label>
                 <input type="number" min="0" value={payForm.price} onChange={e=>setPayForm({...payForm,price:e.target.value})}
                   placeholder="0" style={INPUT} onFocus={onFocus} onBlur={onBlur}/>
-                <p className="text-xs mt-1" style={{color:'#94a3b8'}}>Modifier ce prix s'applique à ce mois et aux mois suivants.</p>
+                <p className="text-xs mt-1" style={{color:'#94a3b8'}}>Modifier ce prix s'applique à ce cycle et aux suivants.</p>
               </div>
 
               <div className="rounded-xl p-3 flex items-center justify-between" style={{background:'#f8fafc',border:'1px solid #e2e8f0'}}>

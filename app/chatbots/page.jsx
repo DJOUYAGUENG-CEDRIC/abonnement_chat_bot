@@ -67,8 +67,8 @@ export default function ChatbotsPage() {
     cb.client_name.toLowerCase().includes(search.toLowerCase())
   );
   const monthlyBots = filtered.filter(cb=>cb.payment_type==='monthly');
-  const paidCount   = monthlyBots.filter(cb=>cb.paid_this_month).length;
-  const unpaidCount = monthlyBots.filter(cb=>!cb.paid_this_month).length;
+  const paidCount   = monthlyBots.filter(cb=>cb.cycle?.status==='paid').length;
+  const unpaidCount = monthlyBots.filter(cb=>cb.cycle?.status!=='paid').length;
 
   return (
     <div className="flex min-h-screen" style={{ background:'#f1f5f9' }}>
@@ -168,9 +168,13 @@ export default function ChatbotsPage() {
                     : cashPartial
                     ? <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#fef3c7',color:'#d97706',border:'1px solid #fde68a'}}>◐ Reste {cashReste.toLocaleString('fr-FR')}</span>
                     : <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#fee2e2',color:'#dc2626',border:'1px solid #fca5a5'}}>En attente</span>
-                  : cb.paid_this_month
+                  : cb.cycle?.status==='paid'
                   ? <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#dcfce7',color:'#16a34a',border:'1px solid #86efac'}}>✓ Payé</span>
-                  : <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#fee2e2',color:'#dc2626',border:'1px solid #fca5a5'}}>En attente</span>;
+                  : cb.cycle?.status==='partial'
+                  ? <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#fffbeb',color:'#d97706',border:'1px solid #fde68a'}}>◐ Partiel</span>
+                  : cb.cycle?.status==='overdue'
+                  ? <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#fee2e2',color:'#dc2626',border:'1px solid #fca5a5'}}>✗ En attente</span>
+                  : <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#fefce8',color:'#ca8a04',border:'1px solid #fde047'}}>○ Non payé</span>;
                 return (
                   <div key={cb.id}>
                     {/* Desktop row */}
