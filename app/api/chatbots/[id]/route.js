@@ -31,6 +31,28 @@ export async function PUT(request, { params }) {
   }
 }
 
+/** Cancel or reactivate a subscription without deleting its history — for a
+ *  client who stopped paying and isn't coming back, instead of erasing the
+ *  chatbot and its payment record. */
+export async function PATCH(request, { params }) {
+  if (!checkAuth(request)) return Response.json({ error: 'Non autorisé.' }, { status: 401 });
+  try {
+    const { id } = await params;
+    const { cancelled } = await request.json();
+    const cancelledAt = cancelled ? new Date().toISOString() : null;
+    const [chatbot] = await sql`
+      UPDATE chatbots
+      SET cancelled_at = ${cancelledAt}, updated_at = NOW()
+      WHERE id = ${id}
+      RETURNING id, client_id, name, cancelled_at
+    `;
+    if (!chatbot) return Response.json({ error: 'Chatbot introuvable.' }, { status: 404 });
+    return Response.json({ chatbot });
+  } catch (err) {
+    return Response.json({ error: err.message }, { status: 500 });
+  }
+}
+
 export async function DELETE(request, { params }) {
   if (!checkAuth(request)) return Response.json({ error: 'Non autorisé.' }, { status: 401 });
   try {

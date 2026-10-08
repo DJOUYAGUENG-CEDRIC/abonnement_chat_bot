@@ -67,12 +67,12 @@ export default function NotificationBell({ align = 'right' }) {
             background: '#fff', border: '1px solid #e2e8f0', boxShadow: '0 20px 60px rgba(15,23,42,0.25)',
           }}>
           <div className="px-4 py-3" style={{ borderBottom: '1px solid #f1f5f9' }}>
-            <p className="text-sm font-bold" style={{ color: '#0f172a' }}>Abonnements à surveiller</p>
-            <p className="text-xs mt-0.5" style={{ color: '#94a3b8' }}>Expirés ou expirant sous 7 jours</p>
+            <p className="text-sm font-bold" style={{ color: '#0f172a' }}>Abonnements à régler</p>
+            <p className="text-xs mt-0.5" style={{ color: '#94a3b8' }}>Tous les abonnements non payés</p>
           </div>
           <div style={{ maxHeight: '360px', overflowY: 'auto' }}>
             {items.length === 0 ? (
-              <p className="text-xs text-center py-8" style={{ color: '#94a3b8' }}>Aucune expiration à venir 🎉</p>
+              <p className="text-xs text-center py-8" style={{ color: '#94a3b8' }}>Tous les abonnements sont à jour 🎉</p>
             ) : items.map(it => (
               <Link key={it.chatbot_id} href={`/clients/${it.client_id}`} onClick={() => setOpen(false)}
                 className="flex items-center justify-between gap-3 px-4 py-3 transition-colors"
@@ -88,7 +88,9 @@ export default function NotificationBell({ align = 'right' }) {
                     background: it.status === 'expired' ? '#fee2e2' : '#fef3c7',
                     color: it.status === 'expired' ? '#dc2626' : '#d97706',
                   }}>
-                  {it.status === 'expired' ? `Expiré (${Math.abs(it.days)}j)` : it.days === 0 ? "Aujourd'hui" : `Dans ${it.days}j`}
+                  {it.status === 'expired' ? `Expiré (${Math.abs(it.days)}j)`
+                    : it.status === 'unpaid' ? 'Non réglé'
+                    : it.days === 0 ? "Aujourd'hui" : `Dans ${it.days}j`}
                 </span>
               </Link>
             ))}

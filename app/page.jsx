@@ -246,7 +246,9 @@ export default function Dashboard() {
     const remaining = Math.max(Number(item.reste ?? item.monthly_price), 0);
     const isCash = item.payment_type === 'cash_once' || item.payment_type === 'cash_year';
     const url = isCash ? `/api/chatbots/${item.chatbot_id}/cash-payments` : `/api/chatbots/${item.chatbot_id}/payments`;
-    const body = isCash
+    // cash_year bills on the same rolling cycle as monthly, so it needs cycle_start too;
+    // cash_once is a plain cumulative balance with no cycle concept.
+    const body = item.payment_type === 'cash_once'
       ? { amount: remaining, description: 'Paiement rapide' }
       : { cycle_start: item.cycle_start, amount: remaining, description: 'Paiement rapide' };
     await fetch(url, {
@@ -297,14 +299,16 @@ export default function Dashboard() {
 
           {/* Stat cards */}
           {loading ? (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              {[1,2,3,4].map(i=><div key={i} className="h-28 rounded-2xl animate-pulse" style={{background:'#e2e8f0'}}/>)}
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+              {[1,2,3,4,5].map(i=><div key={i} className="h-28 rounded-2xl animate-pulse" style={{background:'#e2e8f0'}}/>)}
             </div>
           ) : (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
               <StatCard icon="👥" label="Total clients" value={stats?.totalClients} color="#7c3aed"/>
               <StatCard icon="🤖" label="Abonnements actifs" value={stats?.totalChatbots} color="#3b82f6"
                 sub={stats?.cashFixedCount?`dont ${stats.cashFixedCount} cash`:undefined}/>
+              <StatCard icon="⚠" label="Abonnements expirés" value={stats?.overdueCount ?? 0} color="#dc2626"
+                sub={stats?.overdueCount>0?'à régulariser':'aucun'}/>
               <StatCard icon="💰" label={`Revenus ${MO[now.getMonth()]}`} value={fmt(stats?.revenueThisMonth)}
                 color="#16a34a" trend={revTrend} sub={revTrend!=null?'vs mois précédent':undefined}/>
               <StatCard icon="💸" label="Revenus totaux" value={fmt(stats?.revenueTotal)} color="#d97706"/>
@@ -361,12 +365,17 @@ export default function Dashboard() {
           {/* Pending list */}
           {stats?.pendingList?.length>0 && (
             <div>
-              <div className="flex items-center gap-2 mb-3">
+              <div className="flex items-center gap-2 mb-3 flex-wrap">
                 <span className="w-2 h-2 rounded-full pulse-dot" style={{background:'#dc2626'}}/>
                 <h2 className="text-sm font-bold" style={{color:'#0f172a'}}>À régler</h2>
                 <span className="px-2 py-0.5 rounded-full text-xs font-bold" style={{background:'#fee2e2',color:'#dc2626'}}>
                   {stats.pendingList.length}
                 </span>
+                {stats.overdueCount>0 && (
+                  <span className="px-2 py-0.5 rounded-full text-xs font-bold" style={{background:'#fef2f2',color:'#b91c1c',border:'1px solid #fecaca'}}>
+                    dont {stats.overdueCount} expiré{stats.overdueCount>1?'s':''}
+                  </span>
+                )}
               </div>
               <div className="rounded-2xl overflow-hidden" style={{background:'#fff',border:'1px solid #e2e8f0',boxShadow:'0 1px 3px rgba(15,23,42,0.06)'}}>
                 <div className="hidden md:grid grid-cols-12 gap-4 px-5 py-3 text-xs font-bold uppercase tracking-widest"

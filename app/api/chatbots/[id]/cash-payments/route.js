@@ -6,15 +6,15 @@ export async function POST(request, { params }) {
   try {
     await ensureTables();
     const { id } = await params;
-    const { amount, description = '', paid_at } = await request.json();
+    const { amount, description = '', paid_at, cycle_start = null } = await request.json();
     if (!amount || Number(amount) <= 0) {
       return Response.json({ error: 'Montant requis.' }, { status: 400 });
     }
     const date = paid_at || new Date().toISOString().split('T')[0];
     const [cp] = await sql`
-      INSERT INTO cash_payments (chatbot_id, amount, description, paid_at)
-      VALUES (${id}, ${amount}, ${description.trim()}, ${date})
-      RETURNING *
+      INSERT INTO cash_payments (chatbot_id, amount, description, paid_at, cycle_start)
+      VALUES (${id}, ${amount}, ${description.trim()}, ${date}, ${cycle_start})
+      RETURNING id, amount, description, paid_at, to_char(cycle_start,'YYYY-MM-DD') AS cycle_start
     `;
     return Response.json({ cash_payment: cp }, { status: 201 });
   } catch (err) {

@@ -66,7 +66,7 @@ export default function ChatbotsPage() {
     cb.name.toLowerCase().includes(search.toLowerCase()) ||
     cb.client_name.toLowerCase().includes(search.toLowerCase())
   );
-  const monthlyBots = filtered.filter(cb=>cb.payment_type==='monthly');
+  const monthlyBots = filtered.filter(cb=>cb.payment_type==='monthly' && !cb.cancelled_at);
   const paidCount   = monthlyBots.filter(cb=>cb.cycle?.status==='paid').length;
   const unpaidCount = monthlyBots.filter(cb=>cb.cycle?.status!=='paid').length;
 
@@ -121,7 +121,6 @@ export default function ChatbotsPage() {
               </div>
 
               {filtered.map((cb,i)=>{
-                const isExp = cb.subscription_end && new Date(cb.subscription_end)<now;
                 const botBlock = (
                   <div className="flex items-center gap-2 min-w-0">
                     <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
@@ -152,22 +151,16 @@ export default function ChatbotsPage() {
                 const cashFull = cashPrice>0 ? cashPaid>=cashPrice : cashPaid>0;
                 const cashPartial = cashPaid>0 && !cashFull;
                 const cashReste = Math.max(cashPrice-cashPaid,0);
-                const statusBadge = cb.payment_type==='cash_once'
+                const statusBadge = cb.cancelled_at
+                  ? <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#f1f5f9',color:'#64748b',border:'1px solid #e2e8f0'}}>Annulé</span>
+                  : cb.payment_type==='cash_once'
                   ? cashFull
                     ? <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#dcfce7',color:'#16a34a',border:'1px solid #86efac'}}>✓ Définitif</span>
                     : cashPartial
                     ? <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#fef3c7',color:'#d97706',border:'1px solid #fde68a'}}>◐ Reste {cashReste.toLocaleString('fr-FR')}</span>
                     : <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#fee2e2',color:'#dc2626',border:'1px solid #fca5a5'}}>En attente</span>
-                  : cb.payment_type==='cash_year'
-                  ? isExp
-                    ? <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{color:'#dc2626',background:'#fee2e2',border:'1px solid #fca5a5'}}>⚠ Expiré</span>
-                    : cashFull
-                    ? <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{color:'#d97706',background:'#fef3c7',border:'1px solid #fde68a'}}>
-                        {cb.subscription_end?new Date(cb.subscription_end).toLocaleDateString('fr-FR',{month:'short',year:'numeric'}):'Annuel'}
-                      </span>
-                    : cashPartial
-                    ? <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#fef3c7',color:'#d97706',border:'1px solid #fde68a'}}>◐ Reste {cashReste.toLocaleString('fr-FR')}</span>
-                    : <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#fee2e2',color:'#dc2626',border:'1px solid #fca5a5'}}>En attente</span>
+                  // cash_year bills on the same rolling-cycle engine as monthly (just 365-day
+                  // cycles instead of 30), so it shares this exact status branch below.
                   : cb.cycle?.status==='paid'
                   ? <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#dcfce7',color:'#16a34a',border:'1px solid #86efac'}}>✓ Payé</span>
                   : cb.cycle?.status==='partial'
@@ -240,17 +233,15 @@ export default function ChatbotsPage() {
             <input type="url" value={form.github_url} onChange={e=>setForm({...form,github_url:e.target.value})}
               placeholder="https://github.com/..." style={INPUT} onFocus={onFocus} onBlur={onBlur}/>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium mb-1.5" style={{color:'#64748b'}}>Date de début *</label>
-              <input type="date" value={form.subscription_start} onChange={e=>setForm({...form,subscription_start:e.target.value})}
-                required style={{...INPUT,colorScheme:'light'}} onFocus={onFocus} onBlur={onBlur}/>
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1.5" style={{color:'#64748b'}}>Date de fin</label>
-              <input type="date" value={form.subscription_end} onChange={e=>setForm({...form,subscription_end:e.target.value})}
-                style={{...INPUT,colorScheme:'light'}} onFocus={onFocus} onBlur={onBlur}/>
-            </div>
+          <div>
+            <label className="block text-xs font-medium mb-1.5" style={{color:'#64748b'}}>Date de début *</label>
+            <input type="date" value={form.subscription_start} onChange={e=>setForm({...form,subscription_start:e.target.value})}
+              required style={{...INPUT,colorScheme:'light'}} onFocus={onFocus} onBlur={onBlur}/>
+            <p className="text-xs mt-1" style={{color:'#94a3b8'}}>
+              {form.payment_type==='cash_once'
+                ? "Date de départ, à titre indicatif."
+                : "Point de départ du cycle de facturation (30 jours pour un abonnement mensuel, 365 jours pour un cash annuel)."}
+            </p>
           </div>
           <div>
             <label className="block text-xs font-medium mb-1.5" style={{color:'#64748b'}}>Mode de paiement *</label>

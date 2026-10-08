@@ -1,6 +1,6 @@
 import { sql, ensureTables } from '@/lib/db';
 import { checkAuth } from '@/lib/auth';
-import { computeCycleStatus } from '@/lib/billing';
+import { computeCycleStatus, applyFirstCycleDeadline, ANNUAL_CYCLE_DAYS } from '@/lib/billing';
 
 export async function GET(request, { params }) {
   if (!checkAuth(request)) return Response.json({ error: 'Non autorisé.' }, { status: 401 });
@@ -21,7 +21,7 @@ export async function GET(request, { params }) {
     `;
 
     const chatbots = await sql`
-      SELECT id, client_id, name, url, github_url, category, payment_type, monthly_price,
+      SELECT id, client_id, name, url, github_url, category, payment_type, monthly_price, cancelled_at,
         to_char(subscription_start,'YYYY-MM-DD') AS subscription_start,
         to_char(subscription_end,'YYYY-MM-DD') AS subscription_end,
         created_at, updated_at
@@ -36,13 +36,19 @@ export async function GET(request, { params }) {
         ORDER BY paid_at DESC
       `;
       const cash_payments = await sql`
-        SELECT id, amount, description, paid_at FROM cash_payments
+        SELECT id, amount, description, paid_at, to_char(cycle_start,'YYYY-MM-DD') AS cycle_start
+        FROM cash_payments
         WHERE chatbot_id = ${cb.id}
         ORDER BY paid_at DESC
       `;
       let cycle = null;
       if (cb.payment_type === 'monthly') {
         cycle = computeCycleStatus(cb.subscription_start, cb.monthly_price, payments);
+      } else if (cb.payment_type === 'cash_year') {
+        cycle = applyFirstCycleDeadline(
+          computeCycleStatus(cb.subscription_start, cb.monthly_price, cash_payments, new Date(), ANNUAL_CYCLE_DAYS),
+          cb.subscription_end
+        );
       }
       return { ...cb, payments, cash_payments, cycle };
     }));
