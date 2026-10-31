@@ -27,8 +27,8 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: '#f1f5f9' }}>
-      <div className="w-full max-w-sm mx-4 rounded-2xl p-8 fade-in"
+    <div className="min-h-dvh flex items-center justify-center p-4 py-8" style={{ background: '#f1f5f9' }}>
+      <div className="w-full min-w-0 max-w-sm rounded-2xl p-5 sm:p-8 fade-in"
         style={{ background: '#ffffff', border: '1px solid #e2e8f0', boxShadow: '0 4px 24px rgba(15,23,42,0.1)' }}>
 
         <div className="flex justify-center mb-6">

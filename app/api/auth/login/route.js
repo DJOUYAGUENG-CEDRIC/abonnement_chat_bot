@@ -9,7 +9,7 @@ export async function POST(request) {
     status: 200,
     headers: {
       'Content-Type': 'application/json',
-      'Set-Cookie': `admin_token=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800`,
+      'Set-Cookie': `admin_token=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`,
     },
   });
 }

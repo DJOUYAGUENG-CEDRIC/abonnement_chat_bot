@@ -1,9 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Sidebar from '@/components/Sidebar';
+import Modal from '@/components/Modal';
+import { businessDateKey } from '@/lib/billing';
+import { apiFetch, useSyncRefresh, useActionFeedback } from '@/lib/client-api';
 
 const MO = ['Jan','Fév','Mar','Avr','Mai','Jun','Jul','Aoû','Sep','Oct','Nov','Déc'];
 
@@ -18,8 +21,6 @@ const CARD = {
 function fmt(v) {
   const n = Number(v);
   if (!n) return '0 FCFA';
-  if (n >= 1_000_000) return (n/1_000_000).toFixed(1).replace(/\.0$/,'') + 'M FCFA';
-  if (n >= 1_000)     return (n/1_000).toFixed(1).replace(/\.0$/,'') + 'k FCFA';
   return n.toLocaleString('fr-FR') + ' FCFA';
 }
 
@@ -37,7 +38,7 @@ function smoothCurve(pts) {
 /* ── Stat Card ─────────────────────────────────────────── */
 function StatCard({ icon, label, value, sub, color, trend }) {
   return (
-    <div style={{ ...CARD, padding: '20px' }}>
+    <div className="stat-card" style={{ ...CARD, padding: undefined }}>
       <div className="flex items-start justify-between mb-3">
         <div className="w-11 h-11 rounded-xl flex items-center justify-center text-xl"
           style={{ background: `${color}15` }}>{icon}</div>
@@ -48,7 +49,7 @@ function StatCard({ icon, label, value, sub, color, trend }) {
           </span>
         )}
       </div>
-      <p className="text-2xl font-bold" style={{ color: '#0f172a' }}>{value ?? '—'}</p>
+      <p className="stat-value" style={{ color: '#0f172a' }}>{value ?? '—'}</p>
       <p className="text-xs mt-1" style={{ color: '#64748b' }}>{label}</p>
       {sub && <p className="text-xs mt-0.5 font-semibold" style={{ color }}>{sub}</p>}
     </div>
@@ -66,8 +67,8 @@ function BarChart({ data, yr, mo }) {
   const yLabel = v => v>=1000000?`${(v/1000000).toFixed(1)}M`:v>=1000?`${(v/1000).toFixed(0)}k`:`${Math.round(v)}`;
 
   return (
-    <div className="relative" style={{userSelect:'none'}}>
-      <svg width="100%" viewBox={`0 0 ${W} ${H}`} overflow="visible">
+    <div className="chart-container" style={{userSelect:'none'}}>
+      <svg width="100%" viewBox={`0 0 ${W} ${H}`} >
         <defs>
           <linearGradient id="bg1" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="rgba(124,58,237,0.55)"/><stop offset="100%" stopColor="rgba(109,40,217,0.15)"/>
@@ -105,10 +106,10 @@ function BarChart({ data, yr, mo }) {
       </svg>
       {hov!==null && (
         <div style={{
-          position:'absolute', left:`${(PL+hov*step+step/2)/W*100}%`, top:'6px',
+          position:'absolute', left:`clamp(90px, ${(PL+hov*step+step/2)/W*100}%, calc(100% - 90px))`, top:'6px',
           transform:'translateX(-50%)', background:'#0f172a',
           borderRadius:'10px', padding:'7px 12px', fontSize:'11px',
-          color:'white', pointerEvents:'none', whiteSpace:'nowrap', zIndex:20,
+          color:'white', pointerEvents:'none', whiteSpace:'normal', width:'max-content', maxWidth:'calc(100% - 16px)', zIndex:20,
           boxShadow:'0 8px 24px rgba(15,23,42,0.25)',
         }}>
           <p style={{color:'#a78bfa',fontWeight:700}}>{MO[data[hov].month-1]} {data[hov].year}</p>
@@ -125,9 +126,9 @@ function DonutChart({ paid, pending, cashFixed }) {
   const R=54, C=2*Math.PI*R, start=C/4;
   const pL=(paid/total)*C, peL=(pending/total)*C, cL=(cashFixed/total)*C;
   const items = [
-    {color:'#16a34a',label:'Payés ce mois',count:paid},
+    {color:'#16a34a',label:'À jour',count:paid},
     {color:'#dc2626',label:'En attente',count:pending},
-    {color:'#d97706',label:'Cash (unique/annuel)',count:cashFixed},
+    {color:'#d97706',label:'Non démarrés',count:cashFixed},
   ];
   return (
     <div className="flex flex-col items-center gap-4">
@@ -176,7 +177,7 @@ function LineChart({ data, yr, mo }) {
 
   return (
     <div className="relative" style={{userSelect:'none'}}>
-      <svg width="100%" viewBox={`0 0 ${W} ${H}`} overflow="visible">
+      <svg width="100%" viewBox={`0 0 ${W} ${H}`} >
         <defs>
           <linearGradient id="laG" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="rgba(124,58,237,0.12)"/><stop offset="100%" stopColor="rgba(124,58,237,0)"/>
@@ -209,10 +210,10 @@ function LineChart({ data, yr, mo }) {
       </svg>
       {hov!==null && (
         <div style={{
-          position:'absolute', left:`${(PL+hov*step)/W*100}%`, top:'-4px',
+          position:'absolute', left:`clamp(90px, ${(PL+hov*step)/W*100}%, calc(100% - 90px))`, top:'-4px',
           transform:'translateX(-50%) translateY(-100%)', background:'#0f172a',
           borderRadius:'10px', padding:'7px 12px', fontSize:'11px',
-          color:'white', pointerEvents:'none', whiteSpace:'nowrap', zIndex:20,
+          color:'white', pointerEvents:'none', whiteSpace:'normal', width:'max-content', maxWidth:'calc(100% - 16px)', zIndex:20,
           boxShadow:'0 8px 24px rgba(15,23,42,0.25)',
         }}>
           <p style={{color:'#a78bfa',fontWeight:700}}>{MO[data[hov].month-1]} {data[hov].year}</p>
@@ -226,237 +227,132 @@ function LineChart({ data, yr, mo }) {
 }
 
 /* ── Dashboard ─────────────────────────────────────────── */
+
+function Breakdown({ title, rows }) {
+  return <div className="report-card" style={CARD}><h2 className="text-sm font-bold mb-3">{title}</h2>
+    {rows.length ? rows.map(row => <div key={row.id} className="breakdown-row py-2 border-b border-slate-100 text-sm">
+      <span>{row.label}</span><span className="font-bold text-violet-700">{Number(row.amount).toLocaleString('fr-FR')} FCFA</span>
+    </div>) : <p className="text-sm text-slate-500">Aucun encaissement sur cette période.</p>}</div>;
+}
+function exportReceipts(receipts) {
+  const cell = value => {
+    let text = String(value ?? '');
+    if (/^[=+@\-\t\r\n]/.test(text)) text = "'" + text;
+    return '"' + text.replaceAll('"', '""') + '"';
+  };
+  const rows = [['Date','Client','Abonnement','Catégorie','Type','Montant FCFA','Description'],
+    ...receipts.map(p => [p.date,p.client_name,p.subscription_name,p.category,p.payment_type,p.amount,p.description])];
+  const url = URL.createObjectURL(new Blob(['\uFEFF' + rows.map(r => r.map(cell).join(';')).join('\r\n')], { type:'text/csv;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = 'encaissements.csv'; a.click(); URL.revokeObjectURL(url);
+}
 export default function Dashboard() {
   const router = useRouter();
+  const today = businessDateKey();
+  const [filters, setFilters] = useState({ start: today.slice(0,7)+'-01', end: today, category:'', payment_type:'', client_id:'' });
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [togglingId, setTogglingId] = useState(null);
-
+  const [saving, setSaving] = useState(false);
+  const { error, setError, safeAction } = useActionFeedback(setSaving);
+  const [confirmPayment, setConfirmPayment] = useState(null);
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
+  // Ignore obsolete responses when users change filters rapidly.
+  const requestVersion = useRef(0);
   const load = async () => {
+    const version = ++requestVersion.current;
     try {
-      const res = await fetch('/api/stats');
-      if (res.status===401) { router.push('/login'); return; }
-      setStats(await res.json());
-    } finally { setLoading(false); }
+      const response = await apiFetch('/api/stats?' + new URLSearchParams(filters));
+      const data = await response.json();
+      if (version === requestVersion.current) { setStats(data); setError(''); }
+    } catch (err) { if (version === requestVersion.current) setError(err.message); }
+    finally { if (version === requestVersion.current) setLoading(false); }
   };
-
-  const togglePay = async (item) => {
-    if (togglingId) return;
-    setTogglingId(item.chatbot_id);
-    const remaining = Math.max(Number(item.reste ?? item.monthly_price), 0);
-    const isCash = item.payment_type === 'cash_once' || item.payment_type === 'cash_year';
-    const url = isCash ? `/api/chatbots/${item.chatbot_id}/cash-payments` : `/api/chatbots/${item.chatbot_id}/payments`;
-    // cash_year bills on the same rolling cycle as monthly, so it needs cycle_start too;
-    // cash_once is a plain cumulative balance with no cycle concept.
-    const body = item.payment_type === 'cash_once'
-      ? { amount: remaining, description: 'Paiement rapide' }
-      : { cycle_start: item.cycle_start, amount: remaining, description: 'Paiement rapide' };
-    await fetch(url, {
+  useEffect(() => { setLoading(true); load(); }, [filters]);
+  useSyncRefresh(load);
+  const pay = safeAction(async () => {
+    const item = confirmPayment;
+    setSaving(true);
+    await apiFetch(`/api/chatbots/${item.chatbot_id}/${item.payment_type === 'monthly' ? 'payments' : 'cash-payments'}`, {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify(body),
+      body:JSON.stringify({ amount:item.total_due, cycle_start:item.cycle_start, description:'Régularisation du solde total' }),
     });
-    await load();
-    setTogglingId(null);
-  };
-
-  useEffect(()=>{ load(); },[]);
-
-  const now = new Date();
-  const moLabel = `${MO[now.getMonth()]} ${now.getFullYear()}`;
-
-  const revTrend = (() => {
-    const rb = stats?.revenueByMonth;
-    if (!rb||rb.length<2) return null;
-    const cur = rb[rb.length-1]?.revenue??0;
-    const prev = rb[rb.length-2]?.revenue??0;
-    if (!prev) return null;
-    return Math.round(((cur-prev)/prev)*100);
-  })();
-
-  const monthlyCount = stats ? stats.totalChatbots-(stats.cashFixedCount??0) : 0;
-  const pending = stats ? Math.max(monthlyCount-(stats.paidThisMonth??0),0) : 0;
-
-  return (
-    <div className="flex min-h-screen" style={{background:'#f1f5f9'}}>
-      <Sidebar/>
-      <main className="flex-1 min-w-0 md:ml-60 pt-14 pb-20 md:pt-0 md:pb-0">
-        <div className="max-w-5xl mx-auto px-4 md:px-6 py-6 md:py-7 space-y-5">
-
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{color:'#94a3b8'}}>Tableau de bord</p>
-              <h1 className="text-2xl font-bold" style={{color:'#0f172a'}}>Bonjour 👋</h1>
-              <p className="text-sm mt-0.5" style={{color:'#64748b'}}>
-                Statistiques de <span style={{color:'#7c3aed',fontWeight:600}}>{moLabel}</span>
-              </p>
-            </div>
-            <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold self-start"
-              style={{background:'#ede9fe',color:'#6d28d9',border:'1px solid #ddd6fe'}}>
-              📅 {moLabel}
-            </div>
-          </div>
-
-          {/* Stat cards */}
-          {loading ? (
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-              {[1,2,3,4,5].map(i=><div key={i} className="h-28 rounded-2xl animate-pulse" style={{background:'#e2e8f0'}}/>)}
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-              <StatCard icon="👥" label="Total clients" value={stats?.totalClients} color="#7c3aed"/>
-              <StatCard icon="🤖" label="Abonnements actifs" value={stats?.totalChatbots} color="#3b82f6"
-                sub={stats?.cashFixedCount?`dont ${stats.cashFixedCount} cash`:undefined}/>
-              <StatCard icon="⚠" label="Abonnements expirés" value={stats?.overdueCount ?? 0} color="#dc2626"
-                sub={stats?.overdueCount>0?'à régulariser':'aucun'}/>
-              <StatCard icon="💰" label={`Revenus ${MO[now.getMonth()]}`} value={fmt(stats?.revenueThisMonth)}
-                color="#16a34a" trend={revTrend} sub={revTrend!=null?'vs mois précédent':undefined}/>
-              <StatCard icon="💸" label="Revenus totaux" value={fmt(stats?.revenueTotal)} color="#d97706"/>
-            </div>
-          )}
-
-          {/* Charts row */}
-          {!loading && stats && (
-            <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
-              <div className="lg:col-span-3" style={CARD}>
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <p className="text-sm font-bold" style={{color:'#0f172a'}}>Revenus par mois</p>
-                    <p className="text-xs mt-0.5" style={{color:'#94a3b8'}}>Paiements mensuels + cash</p>
-                  </div>
-                  <div className="flex items-center gap-3 text-xs" style={{color:'#94a3b8'}}>
-                    <span className="flex items-center gap-1.5">
-                      <span className="inline-block w-3 h-3 rounded" style={{background:'rgba(124,58,237,0.45)'}}/>Passé
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="inline-block w-3 h-3 rounded" style={{background:'#7c3aed'}}/>Courant
-                    </span>
-                  </div>
-                </div>
-                <BarChart data={stats.revenueByMonth} yr={stats.currentYear} mo={stats.currentMonth}/>
-              </div>
-              <div className="lg:col-span-2" style={CARD}>
-                <div className="mb-4">
-                  <p className="text-sm font-bold" style={{color:'#0f172a'}}>Statut des paiements</p>
-                  <p className="text-xs mt-0.5" style={{color:'#94a3b8'}}>{moLabel}</p>
-                </div>
-                <DonutChart paid={stats.paidThisMonth} pending={pending} cashFixed={stats.cashFixedCount??0}/>
-              </div>
-            </div>
-          )}
-
-          {/* Line chart */}
-          {!loading && stats?.revenueByMonth?.length>0 && (
-            <div style={CARD}>
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <p className="text-sm font-bold" style={{color:'#0f172a'}}>Courbe de performance</p>
-                  <p className="text-xs mt-0.5" style={{color:'#94a3b8'}}>Paiements reçus par mois (12 derniers mois)</p>
-                </div>
-                <div className="flex items-center gap-2 text-xs" style={{color:'#94a3b8'}}>
-                  <span className="inline-block w-8 h-0.5 rounded" style={{background:'linear-gradient(90deg,#6d28d9,#a78bfa)'}}/>
-                  Paiements reçus
-                </div>
-              </div>
-              <LineChart data={stats.revenueByMonth} yr={stats.currentYear} mo={stats.currentMonth}/>
-            </div>
-          )}
-
-          {/* Pending list */}
-          {stats?.pendingList?.length>0 && (
-            <div>
-              <div className="flex items-center gap-2 mb-3 flex-wrap">
-                <span className="w-2 h-2 rounded-full pulse-dot" style={{background:'#dc2626'}}/>
-                <h2 className="text-sm font-bold" style={{color:'#0f172a'}}>À régler</h2>
-                <span className="px-2 py-0.5 rounded-full text-xs font-bold" style={{background:'#fee2e2',color:'#dc2626'}}>
-                  {stats.pendingList.length}
-                </span>
-                {stats.overdueCount>0 && (
-                  <span className="px-2 py-0.5 rounded-full text-xs font-bold" style={{background:'#fef2f2',color:'#b91c1c',border:'1px solid #fecaca'}}>
-                    dont {stats.overdueCount} expiré{stats.overdueCount>1?'s':''}
-                  </span>
-                )}
-              </div>
-              <div className="rounded-2xl overflow-hidden" style={{background:'#fff',border:'1px solid #e2e8f0',boxShadow:'0 1px 3px rgba(15,23,42,0.06)'}}>
-                <div className="hidden md:grid grid-cols-12 gap-4 px-5 py-3 text-xs font-bold uppercase tracking-widest"
-                  style={{background:'#f8fafc',color:'#94a3b8',borderBottom:'1px solid #e2e8f0'}}>
-                  <span className="col-span-3">Client</span><span className="col-span-3">Chatbot</span>
-                  <span className="col-span-2">Téléphone</span><span className="col-span-2">Début</span>
-                  <span className="col-span-2 text-right">Action</span>
-                </div>
-                {stats.pendingList.map((item,i)=>{
-                  const isOverdue = item.cycle_status === 'overdue';
-                  const statusBadge = (
-                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0"
-                      style={isOverdue
-                        ? {background:'#fee2e2',color:'#dc2626'}
-                        : {background:'#fefce8',color:'#ca8a04'}}>
-                      {isOverdue?'En attente':'Non payé'}
-                    </span>
-                  );
-                  const payBtn = (
-                    <button onClick={()=>togglePay(item)} disabled={togglingId===item.chatbot_id}
-                      className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all disabled:opacity-50 shrink-0"
-                      style={{background:'#dcfce7',border:'1px solid #86efac',color:'#16a34a'}}
-                      onMouseEnter={e=>{if(!togglingId)e.currentTarget.style.background='#bbf7d0';}}
-                      onMouseLeave={e=>{e.currentTarget.style.background='#dcfce7';}}>
-                      {togglingId===item.chatbot_id?'...':'✓ Marquer payé'}
-                    </button>
-                  );
-                  return (
-                    <div key={item.chatbot_id}>
-                      {/* Desktop row */}
-                      <div className="hidden md:grid grid-cols-12 gap-4 px-5 py-3.5 items-center transition-colors"
-                        style={{borderBottom:i<stats.pendingList.length-1?'1px solid #f1f5f9':'none'}}
-                        onMouseEnter={e=>e.currentTarget.style.background='#f8fafc'}
-                        onMouseLeave={e=>e.currentTarget.style.background='transparent'}>
-                        <div className="col-span-3">
-                          <Link href={`/clients/${item.client_id}`} className="text-sm font-semibold hover:underline" style={{color:'#7c3aed'}}>
-                            {item.client_name}
-                          </Link>
-                        </div>
-                        <div className="col-span-3 text-sm flex items-center gap-1.5 flex-wrap" style={{color:'#0f172a'}}>
-                          {item.chatbot_name}
-                          {item.url&&<a href={item.url} target="_blank" rel="noopener noreferrer" className="hover:opacity-70 text-xs" style={{color:'#3b82f6'}}>↗</a>}
-                          {statusBadge}
-                        </div>
-                        <div className="col-span-2 text-sm" style={{color:'#64748b'}}>{item.client_phone}</div>
-                        <div className="col-span-2 text-xs" style={{color:'#94a3b8'}}>
-                          {item.subscription_start?new Date(item.subscription_start).toLocaleDateString('fr-FR'):'—'}
-                        </div>
-                        <div className="col-span-2 flex justify-end">{payBtn}</div>
-                      </div>
-
-                      {/* Mobile card */}
-                      <div className="md:hidden px-4 py-3 flex items-center justify-between gap-3"
-                        style={{borderBottom:i<stats.pendingList.length-1?'1px solid #f1f5f9':'none'}}>
-                        <div className="min-w-0">
-                          <Link href={`/clients/${item.client_id}`} className="text-sm font-semibold hover:underline" style={{color:'#7c3aed'}}>
-                            {item.client_name}
-                          </Link>
-                          <p className="text-xs mt-0.5 truncate" style={{color:'#0f172a'}}>{item.chatbot_name}</p>
-                          <p className="text-xs mt-0.5" style={{color:'#94a3b8'}}>{item.client_phone}</p>
-                          <div className="mt-1">{statusBadge}</div>
-                        </div>
-                        {payBtn}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {stats?.pendingCount===0&&!loading&&(
-            <div className="rounded-2xl p-6 text-center"
-              style={{background:'#f0fdf4',border:'1px solid #bbf7d0'}}>
-              <p className="text-3xl mb-2">🎉</p>
-              <p className="font-bold text-sm" style={{color:'#15803d'}}>Tous les abonnements sont à jour !</p>
-              <p className="text-xs mt-1" style={{color:'#64748b'}}>Aucun paiement en attente.</p>
-            </div>
-          )}
+    setConfirmPayment(null); await load();
+  });
+  const field = (key, value) => setFilters(f => ({...f, [key]:value}));
+  const activeCount = stats?.totalChatbots || 0;
+  const scheduledCount = Math.max(0, activeCount - (stats?.paidCount || 0) - (stats?.pendingCount || 0));
+  return <div className="flex min-h-screen bg-slate-100"><Sidebar/>
+    <main className="app-main flex-1 min-w-0 md:ml-60 pt-14 pb-20 md:pt-0 md:pb-0">
+      <div className="max-w-6xl mx-auto px-4 md:px-6 py-7 space-y-5">
+        <div><p className="text-xs font-semibold uppercase tracking-widest text-slate-400">Tableau de bord</p>
+          <h1 className="text-2xl font-bold mt-1">Abonnements et encaissements</h1>
+          <p className="text-sm text-slate-500 mt-1">Cycles fixes depuis le premier paiement · Mensuel : 30 jours · Annuel : 365 jours · Dates : Cameroun</p>
         </div>
-      </main>
-    </div>
-  );
+        {error && <div role="alert" className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700">{error} <button className="underline" onClick={load}>Réessayer</button></div>}
+        <div style={CARD} className="space-y-3">
+          <div className="page-toolbar"><h2 className="font-bold text-sm">Analyser les encaissements</h2><button type="button" aria-expanded={filtersExpanded} aria-controls="financial-filters" onClick={()=>setFiltersExpanded(value=>!value)} className="sm:hidden text-xs font-semibold text-violet-700 rounded-lg bg-violet-50 px-3 py-2">{filtersExpanded ? 'Réduire les filtres' : 'Plus de filtres'}{[filters.category,filters.payment_type,filters.client_id].filter(Boolean).length > 0 && ` (${[filters.category,filters.payment_type,filters.client_id].filter(Boolean).length})`}</button></div>
+          <div id="financial-filters" className="grid grid-cols-1 min-[360px]:grid-cols-2 xl:grid-cols-5 gap-3 text-sm">
+            <label>Du<input aria-label="Début de période" className="block w-full border border-slate-200 rounded-lg p-2 mt-1" type="date" value={filters.start} max={filters.end} onChange={e=>field('start',e.target.value)}/></label>
+            <label>Au<input aria-label="Fin de période" className="block w-full border border-slate-200 rounded-lg p-2 mt-1" type="date" value={filters.end} min={filters.start} max={today} onChange={e=>field('end',e.target.value)}/></label>
+            <label className={filtersExpanded ? 'block' : 'hidden sm:block'}>Catégorie<select className="block w-full border border-slate-200 rounded-lg p-2 mt-1" value={filters.category} onChange={e=>field('category',e.target.value)}><option value="">Toutes</option><option value="chatbot">Chatbots</option><option value="application">Applications</option></select></label>
+            <label className={filtersExpanded ? 'block' : 'hidden sm:block'}>Paiement<select className="block w-full border border-slate-200 rounded-lg p-2 mt-1" value={filters.payment_type} onChange={e=>field('payment_type',e.target.value)}><option value="">Tous</option><option value="monthly">Mensuel</option><option value="cash_year">Annuel</option><option value="cash_once">Unique</option></select></label>
+            <label className={filtersExpanded ? 'block' : 'hidden sm:block'}>Client<select className="block w-full border border-slate-200 rounded-lg p-2 mt-1" value={filters.client_id} onChange={e=>field('client_id',e.target.value)}><option value="">Tous les clients</option>{stats?.clients.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+          </div>
+          <div className="flex gap-2 flex-wrap text-xs">
+            <button className="rounded-lg bg-violet-50 text-violet-700 p-2" onClick={()=>setFilters(f=>({...f,start:today.slice(0,7)+'-01',end:today}))}>Ce mois</button>
+            <button className="rounded-lg bg-violet-50 text-violet-700 p-2" onClick={()=>setFilters(f=>({...f,start:today.slice(0,4)+'-01-01',end:today}))}>Cette année</button>
+            <button className="rounded-lg bg-violet-50 text-violet-700 p-2" onClick={()=>setFilters(f=>({...f,start:'1900-01-01',end:today}))}>Tout l’historique</button>
+          </div>
+          <p className="text-xs text-slate-500">Le chiffre d’affaires affiché correspond aux encaissements enregistrés à leur date réelle. Les anciens abonnements annulés restent inclus. Les statuts et soldes ci-dessous portent sur tous les abonnements à ce jour.</p>
+        </div>
+        {loading && <p role="status" className="text-sm text-violet-700">Actualisation des chiffres…</p>}
+        {stats && <>
+          <div className="metrics-grid finance-metrics">
+            <StatCard icon="💰" label="CA encaissé — période choisie" value={fmt(stats.period.revenue)} color="#16a34a" sub={`${stats.period.paymentCount} versements · ${stats.period.clientCount} clients`}/>
+            <StatCard icon="☀" label="CA encaissé — aujourd’hui" value={fmt(stats.revenueToday)} color="#16a34a"/>
+            <StatCard icon="🗓" label="CA encaissé — mois en cours" value={fmt(stats.revenueThisMonth)} color="#16a34a"/>
+            <StatCard icon="📅" label="CA encaissé — année en cours" value={fmt(stats.revenueThisYear)} color="#7c3aed"/>
+            <StatCard icon="💸" label="CA encaissé — tout l’historique" value={fmt(stats.revenueTotal)} color="#d97706"/>
+            <StatCard icon="🧾" label="Solde total à recouvrer aujourd’hui" value={fmt(stats.outstandingTotal)} color="#dc2626" sub="Périodes impayées + cycle courant"/>
+          </div>
+          <div className="metrics-grid">
+            <StatCard icon="👥" label="Clients enregistrés" value={stats.totalClients} color="#7c3aed"/>
+            <StatCard icon="📋" label="Abonnements suivis" value={stats.totalChatbots} color="#3b82f6" sub={`${stats.paidCount} à jour · ${stats.cancelledCount} annulés à part`}/>
+            <StatCard icon="⚠" label="Abonnements expirés" value={stats.overdueCount} color="#dc2626"/>
+            <StatCard icon="🔄" label="Tarifs mensuels cumulés / 30 jours" value={fmt(stats.monthlyRecurringRevenue)} color="#64748b" sub={`Tarifs annuels : ${fmt(stats.annualRecurringRevenue)} / 365 j`}/>
+          </div>
+          {stats.unpricedCount > 0 && <p className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800">{stats.unpricedCount} abonnement(s) sans tarif : leurs créances ne peuvent pas être chiffrées. Définissez un tarif pour compléter le suivi.</p>}
+          <p className="text-xs text-slate-500">Les tarifs cumulés représentent les contrats suivis, y compris expirés : ce sont des montants théoriques, distincts du CA encaissé.</p>
+          <div className="grid xl:grid-cols-3 gap-4">
+            <Breakdown title="CA de la période par catégorie" rows={stats.revenueByCategory}/>
+            <Breakdown title="CA de la période par type de paiement" rows={stats.revenueByType}/>
+            <Breakdown title="CA de la période par client" rows={stats.revenueByClient}/>
+          </div>
+          <div className="grid xl:grid-cols-5 gap-4">
+            <div style={CARD} className="xl:col-span-3"><h2 className="font-bold text-sm">CA encaissé — 12 derniers mois</h2><p className="text-xs text-slate-400 mb-4">Filtres client, catégorie et paiement appliqués · période glissante indépendante des dates choisies</p><BarChart data={stats.revenueByMonth} yr={stats.currentYear} mo={stats.currentMonth}/></div>
+            <div style={CARD} className="xl:col-span-2"><h2 className="font-bold text-sm mb-4">Situation de tous les abonnements</h2><DonutChart paid={stats.paidCount} pending={stats.pendingCount} cashFixed={scheduledCount}/></div>
+          </div>
+          <div style={CARD}><h2 className="font-bold text-sm mb-3">Nombre de versements — 12 derniers mois</h2><LineChart data={stats.revenueByMonth} yr={stats.currentYear} mo={stats.currentMonth}/></div>
+          {stats.upcomingList?.length > 0 && <div style={CARD}><h2 className="font-bold text-sm mb-3">Renouvellements dans les 7 prochains jours</h2><div className="space-y-2">{stats.upcomingList.map(s => <Link key={s.id} href={`/clients/${s.client_id}`} className="flex justify-between flex-wrap gap-2 rounded-lg bg-amber-50 p-3 text-sm"><span>{s.client_name} · {s.name}</span><strong>{s.cycle.expiresAt} · dans {s.days} j · {Number(s.monthly_price).toLocaleString('fr-FR')} FCFA</strong></Link>)}</div></div>}
+          <div style={CARD}><div className="page-toolbar mb-4"><h2 className="font-bold">À régler · {stats.pendingList.length} abonnements</h2><span className="text-xs text-slate-500">Situation actuelle, tous clients</span></div>
+            {stats.pendingList.length === 0 ? <p className="text-sm text-green-700">Tous les abonnements démarrés sont à jour.</p> : <div className="space-y-3">{stats.pendingList.map(s => <div key={s.id} className="border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+              <div><Link href={`/clients/${s.client_id}`} className="font-semibold text-violet-700">{s.client_name} · {s.name}</Link>
+                <p className="text-xs text-slate-500 mt-1">{s.cycle_status === 'overdue' ? 'Expiré' : s.cycle_status === 'partial' ? 'Paiement partiel' : 'En attente du premier paiement'}{s.cycle.expiresAt && ` · Échéance : ${s.cycle.expiresAt}`} · {s.category === 'application' ? 'Application' : 'Chatbot'}</p>
+                <p className="text-sm mt-1">Solde total : <strong>{Number(s.total_due).toLocaleString('fr-FR')} FCFA</strong>{s.cycle.unpaidCycles > 1 && ` · ${s.cycle.unpaidCycles} cycles à régler`}</p>
+              </div>
+              {s.total_due > 0 ? <button disabled={loading || saving} onClick={()=>setConfirmPayment(s)} className="bg-green-50 border border-green-200 text-green-700 text-sm rounded-lg p-2 disabled:opacity-50">Enregistrer le règlement</button> : <Link href={`/clients/${s.client_id}`} className="text-sm underline text-violet-700">Définir le tarif</Link>}
+            </div>)}</div>}
+          </div>
+          <div style={CARD}><div className="page-toolbar mb-4"><h2 className="font-bold">Encaissements de la période</h2><button disabled={loading} className="p-2 rounded-lg bg-violet-50 text-violet-700 text-sm disabled:opacity-50" onClick={()=>exportReceipts(stats.receipts)}>Exporter CSV ({stats.receipts.length})</button></div>
+            <div className="table-scroll hidden sm:block" tabIndex={0} role="region" aria-label="Journal des encaissements"><table className="receipts-table w-full text-sm text-left"><thead><tr className="text-slate-500 border-b border-slate-200"><th className="py-2">Date</th><th>Client</th><th>Abonnement</th><th className="text-right">Montant</th></tr></thead><tbody>{stats.receipts.slice(0,100).map(p=><tr key={p.id} className="border-b border-slate-100"><td className="py-3 whitespace-nowrap pr-3">{p.date}</td><td className="pr-3"><Link className="text-violet-700" href={`/clients/${p.client_id}`}>{p.client_name}</Link></td><td className="pr-3">{p.subscription_name}</td><td className="text-right whitespace-nowrap font-semibold">{p.amount.toLocaleString('fr-FR')} FCFA</td></tr>)}</tbody></table></div>
+            {stats.receipts.length > 0 && <div className="sm:hidden divide-y divide-slate-100">{stats.receipts.slice(0,100).map(p=><div key={p.id} className="py-3 space-y-2"><div className="flex justify-between gap-3 flex-wrap"><span className="text-xs text-slate-500">{p.date}</span><strong className="text-sm text-green-700">{p.amount.toLocaleString('fr-FR')} FCFA</strong></div><Link className="block text-sm font-semibold text-violet-700" href={`/clients/${p.client_id}`}>{p.client_name}</Link><p className="text-xs text-slate-500">{p.subscription_name}</p></div>)}</div>}
+            {!stats.receipts.length && <p className="py-4 text-sm text-slate-500">Aucun encaissement sur cette période.</p>}
+            {stats.receipts.length>100 && <p className="text-xs text-slate-500 mt-3">100 lignes affichées. L’export contient toute la période.</p>}
+          </div>
+        </>}
+        <Modal isOpen={!!confirmPayment} onClose={()=>{if(!saving)setConfirmPayment(null);}} title="Confirmer un encaissement">
+          {confirmPayment && <div className="space-y-4"><p className="text-sm leading-relaxed">Enregistrer <strong>{Number(confirmPayment.total_due).toLocaleString('fr-FR')} FCFA</strong> re?us aujourd?hui pour {confirmPayment.client_name} ? {confirmPayment.name} ? Ce montant r?gle les p?riodes impay?es et le cycle courant.</p>{error && <p role="alert" className="text-sm text-red-700">{error}</p>}<div className="flex flex-col-reverse sm:flex-row gap-3"><button disabled={saving} onClick={()=>setConfirmPayment(null)} className="flex-1 rounded-xl bg-slate-100 p-3">Annuler</button><button disabled={saving} onClick={pay} className="flex-1 rounded-xl bg-green-600 text-white p-3 disabled:opacity-50">{saving ? 'Enregistrement?' : 'Confirmer'}</button></div></div>}
+        </Modal>
+      </div>
+    </main>
+  </div>;
 }

@@ -53,7 +53,7 @@ export default function Sidebar() {
   return (
     <>
       {/* Desktop sidebar */}
-      <aside className="hidden md:flex fixed left-0 top-0 h-screen w-60 flex-col z-40"
+      <aside className="hidden md:flex fixed left-0 top-0 h-dvh w-60 flex-col z-40"
         style={{ background: 'linear-gradient(180deg, #1e1b4b 0%, #312e81 100%)', borderRight: '1px solid rgba(255,255,255,0.08)' }}>
 
         {/* Logo */}
@@ -79,6 +79,7 @@ export default function Sidebar() {
             const active = isActive(href);
             return (
               <Link key={href} href={href}
+                aria-current={active ? 'page' : undefined}
                 className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all"
                 style={{
                   background: active ? 'rgba(255,255,255,0.12)' : 'transparent',
@@ -106,7 +107,7 @@ export default function Sidebar() {
       </aside>
 
       {/* Mobile top bar */}
-      <header className="md:hidden fixed top-0 left-0 right-0 z-40 flex items-center justify-between px-4"
+      <header className="md:hidden fixed top-0 left-0 right-0 z-40 flex items-center justify-between gap-2 px-4"
         style={{ height: '56px', background: 'linear-gradient(180deg, #1e1b4b 0%, #312e81 100%)', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 overflow-hidden"
@@ -126,12 +127,13 @@ export default function Sidebar() {
       </header>
 
       {/* Mobile bottom tab bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 flex items-stretch"
+      <nav aria-label="Navigation principale" className="mobile-navigation md:hidden fixed bottom-0 left-0 right-0 z-40 flex items-stretch"
         style={{ background: '#1e1b4b', borderTop: '1px solid rgba(255,255,255,0.08)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
         {NAV.map(({ href, shortLabel, icon }) => {
           const active = isActive(href);
           return (
             <Link key={href} href={href}
+              aria-current={active ? 'page' : undefined}
               className="flex-1 flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium"
               style={{ color: active ? '#ffffff' : 'rgba(165,180,252,0.6)' }}>
               {icon}

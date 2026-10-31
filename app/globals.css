@@ -2,6 +2,62 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; background: #f1f5f9; color: #0f172a; font-family: system-ui, -apple-system, sans-serif; }
+html { scrollbar-gutter: stable; -webkit-text-size-adjust: 100%; }
+body { min-width: 280px; }
+button, input, select, textarea { font: inherit; }
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+button, a { touch-action: manipulation; }
+button { cursor: pointer; }
+button:disabled { cursor: wait; }
+:focus-visible { outline: 3px solid #a78bfa; outline-offset: 3px; }
+input, select, textarea { min-width: 0; max-width: 100%; }
+input:disabled, select:disabled { opacity: .7; cursor: not-allowed; }
+main { min-width: 0; }
+main :where(.flex, .grid) > * { min-width: 0; }
+main :where(h1, h2, h3, p, a, label, span), .modal-panel { overflow-wrap: anywhere; }
+main svg { max-width: 100%; }
+.app-main { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
+.metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 1rem; }
+.stat-card { min-width: 0; padding: clamp(1rem, 2vw, 1.25rem); }
+.stat-value { font-size: clamp(1.125rem, 1.7vw, 1.5rem); font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.035em; line-height: 1.35; }
+.report-card { min-width: 0; }
+.breakdown-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: .75rem; }
+.breakdown-row > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.chart-container { min-width: 0; position: relative; }
+.chart-container svg { display: block; width: 100%; height: auto; }
+.table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; border-radius: .75rem; }
+.receipts-table { min-width: 620px; }
+.receipts-table th, .receipts-table td { padding: .875rem .75rem; }
+.receipts-table :where(th,td):first-child { padding-left: 0; }
+.receipts-table :where(th,td):last-child { padding-right: 0; }
+.receipts-table td:nth-child(2), .receipts-table td:nth-child(3) { max-width: 280px; overflow-wrap: anywhere; }
+.page-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.page-toolbar > :first-child { flex: 1 1 180px; min-width: 0; }
+.modal-layer { padding: max(.5rem, env(safe-area-inset-top, 0px)) max(.5rem, env(safe-area-inset-right, 0px)) max(.5rem, env(safe-area-inset-bottom, 0px)) max(.5rem, env(safe-area-inset-left, 0px)); }
+.modal-panel { width: 100%; min-width: 0; max-height: calc(100dvh - 1rem); display: flex; flex-direction: column; background: white; border: 1px solid #e2e8f0; box-shadow: 0 24px 80px #0f172a38; }
+.modal-header { flex-shrink: 0; display: flex; align-items: start; gap: 1rem; justify-content: space-between; padding: 1.25rem; border-bottom: 1px solid #f1f5f9; }
+.modal-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1.25rem; scrollbar-gutter: stable; }
+.modal-body :where(.flex, .grid) > * { min-width: 0; }
+.modal-body input, .modal-body select, .modal-body textarea { scroll-margin-block: 1rem; }
+.modal-body button { white-space: normal; }
+.mobile-navigation a { min-width: 0; min-height: 64px; }
+.mobile-navigation a[aria-current="page"] { background: #ffffff0c; box-shadow: inset 0 3px 0 #a78bfa; }
+@media (min-width: 768px) { .app-main { padding-bottom: 2rem; } }
+@media (min-width: 640px) {
+  .modal-layer { padding: 1.5rem; }
+  .modal-panel { max-height: calc(100dvh - 3rem); }
+  .modal-header, .modal-body { padding: 1.5rem; }
+}
+@media (max-width: 767px) {
+  input, select, textarea { font-size: 16px !important; }
+  button { min-height: 40px; }
+  button[aria-label] { min-width: 40px; }
+  .breakdown-row { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
+  .breakdown-row > :last-child { text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
 
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: #f1f5f9; }
@@ -13,3 +69,5 @@ html, body { height: 100%; margin: 0; background: #f1f5f9; color: #0f172a; font-
 
 @keyframes pulse-dot { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
 .pulse-dot { animation: pulse-dot 2s ease-in-out infinite; }
+
+@media (min-width: 1200px) { .finance-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

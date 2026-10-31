@@ -4,7 +4,10 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Sidebar from '@/components/Sidebar';
+import { apiFetch, useSyncRefresh, useActionFeedback } from '@/lib/client-api';
 import Modal from '@/components/Modal';
+import SubscriptionBadge from '@/components/SubscriptionBadge';
+import { businessDateKey } from '@/lib/billing';
 
 const INPUT = {
   background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px',
@@ -32,35 +35,37 @@ export default function ChatbotsPage() {
     subscription_end:'', monthly_price:'', payment_type:'monthly',
   });
   const [saving, setSaving] = useState(false);
+  const { error, setError, safeAction } = useActionFeedback(setSaving);
   const now = new Date();
 
   const fetchData = async () => {
     try {
-      const [cbRes,clRes] = await Promise.all([fetch('/api/chatbots?category=chatbot'),fetch('/api/clients')]);
+      const [cbRes,clRes] = await Promise.all([apiFetch('/api/chatbots?category=chatbot'),apiFetch('/api/clients')]);
       if (cbRes.status===401||clRes.status===401) { router.push('/login'); return; }
       setChatbots((await cbRes.json()).chatbots ?? []);
       setClients((await clRes.json()).clients ?? []);
-    } finally { setLoading(false); }
+    } catch (err) { setError(err.message); return null; } finally { setLoading(false); }
   };
 
+  useSyncRefresh(fetchData);
   useEffect(()=>{ fetchData(); },[]);
 
   const openAdd = () => {
-    setForm({ client_id:'', name:'', url:'', github_url:'', subscription_start:now.toISOString().split('T')[0],
+    setForm({ client_id:'', name:'', url:'', github_url:'', subscription_start:businessDateKey(),
               subscription_end:'', monthly_price:'', payment_type:'monthly' });
     setModalOpen(true);
   };
 
-  const handleSave = async (e) => {
+  const handleSave = safeAction(async (e) => {
     e.preventDefault(); setSaving(true);
-    await fetch('/api/chatbots', {
+    await apiFetch('/api/chatbots', {
       method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({ ...form, client_id:Number(form.client_id), category:'chatbot',
         subscription_end:form.subscription_end||null,
         monthly_price:form.monthly_price?Number(form.monthly_price):0 }),
     });
     setModalOpen(false); setSaving(false); fetchData();
-  };
+  });
 
   const filtered = chatbots.filter(cb =>
     cb.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -73,7 +78,8 @@ export default function ChatbotsPage() {
   return (
     <div className="flex min-h-screen" style={{ background:'#f1f5f9' }}>
       <Sidebar/>
-      <main className="flex-1 min-w-0 md:ml-60 pt-14 pb-20 md:pt-0 md:pb-0">
+      <main className="app-main flex-1 min-w-0 md:ml-60 pt-14 pb-20 md:pt-0 md:pb-0">
+        {error && <div role="alert" className="sticky top-14 z-[100] m-4 p-4 rounded-xl bg-red-50 text-red-700 border border-red-200">{error}<button className="ml-3 underline" onClick={()=>setError('')}>Fermer</button></div>}
         <div className="max-w-5xl mx-auto px-4 md:px-6 py-6 md:py-8 space-y-5">
 
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -83,7 +89,7 @@ export default function ChatbotsPage() {
               <p className="text-sm mt-0.5" style={{color:'#64748b'}}>
                 {chatbots.length} chatbot{chatbots.length!==1?'s':''} enregistré{chatbots.length!==1?'s':''}
                 {monthlyBots.length>0&&(
-                  <span> · <span style={{color:'#16a34a',fontWeight:600}}>{paidCount} payé{paidCount!==1?'s':''}</span> · <span style={{color:'#dc2626',fontWeight:600}}>{unpaidCount} en attente</span> ce mois</span>
+                  <span> · <span style={{color:'#16a34a',fontWeight:600}}>{paidCount} payé{paidCount!==1?'s':''}</span> · <span style={{color:'#dc2626',fontWeight:600}}>{unpaidCount} en attente</span> sur les cycles mensuels</span>
                 )}
               </p>
             </div>
@@ -111,7 +117,7 @@ export default function ChatbotsPage() {
           ) : (
             <div className="rounded-2xl overflow-hidden"
               style={{background:'#fff',border:'1px solid #e2e8f0',boxShadow:'0 1px 3px rgba(15,23,42,0.06)'}}>
-              <div className="hidden md:grid grid-cols-12 gap-4 px-5 py-3 text-xs font-bold uppercase tracking-widest"
+              <div className="hidden lg:grid grid-cols-12 gap-4 px-5 py-3 text-xs font-bold uppercase tracking-widest"
                 style={{background:'#f8fafc',color:'#94a3b8',borderBottom:'1px solid #e2e8f0'}}>
                 <span className="col-span-3">Chatbot</span>
                 <span className="col-span-3">Client</span>
@@ -146,32 +152,11 @@ export default function ChatbotsPage() {
                   : cb.payment_type==='cash_year'
                   ? <span className="px-2 py-0.5 rounded-full text-[10px] font-bold" style={{background:'#fef3c7',color:'#b45309',border:'1px solid #fde68a'}}>Cash annuel</span>
                   : <span className="px-2 py-0.5 rounded-full text-[10px] font-bold" style={{background:'#ede9fe',color:'#7c3aed',border:'1px solid #ddd6fe'}}>Mensuel</span>;
-                const cashPrice = Number(cb.monthly_price)||0;
-                const cashPaid = Number(cb.cash_paid_amount)||0;
-                const cashFull = cashPrice>0 ? cashPaid>=cashPrice : cashPaid>0;
-                const cashPartial = cashPaid>0 && !cashFull;
-                const cashReste = Math.max(cashPrice-cashPaid,0);
-                const statusBadge = cb.cancelled_at
-                  ? <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#f1f5f9',color:'#64748b',border:'1px solid #e2e8f0'}}>Annulé</span>
-                  : cb.payment_type==='cash_once'
-                  ? cashFull
-                    ? <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#dcfce7',color:'#16a34a',border:'1px solid #86efac'}}>✓ Définitif</span>
-                    : cashPartial
-                    ? <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#fef3c7',color:'#d97706',border:'1px solid #fde68a'}}>◐ Reste {cashReste.toLocaleString('fr-FR')}</span>
-                    : <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#fee2e2',color:'#dc2626',border:'1px solid #fca5a5'}}>En attente</span>
-                  // cash_year bills on the same rolling-cycle engine as monthly (just 365-day
-                  // cycles instead of 30), so it shares this exact status branch below.
-                  : cb.cycle?.status==='paid'
-                  ? <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#dcfce7',color:'#16a34a',border:'1px solid #86efac'}}>✓ Payé</span>
-                  : cb.cycle?.status==='partial'
-                  ? <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#fffbeb',color:'#d97706',border:'1px solid #fde68a'}}>◐ Partiel</span>
-                  : cb.cycle?.status==='overdue'
-                  ? <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#fee2e2',color:'#dc2626',border:'1px solid #fca5a5'}}>✗ En attente</span>
-                  : <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{background:'#fefce8',color:'#ca8a04',border:'1px solid #fde047'}}>○ Non payé</span>;
+                const statusBadge = <SubscriptionBadge subscription={cb}/>;
                 return (
                   <div key={cb.id}>
                     {/* Desktop row */}
-                    <div className="hidden md:grid grid-cols-12 gap-4 px-5 py-4 items-center transition-colors"
+                    <div className="hidden lg:grid grid-cols-12 gap-4 px-5 py-4 items-center transition-colors"
                       style={{borderBottom:i<filtered.length-1?'1px solid #f1f5f9':'none'}}
                       onMouseEnter={e=>e.currentTarget.style.background='#f8fafc'}
                       onMouseLeave={e=>e.currentTarget.style.background='transparent'}>
@@ -188,7 +173,7 @@ export default function ChatbotsPage() {
                     </div>
 
                     {/* Mobile card */}
-                    <div className="md:hidden px-4 py-3.5 flex flex-col gap-2.5"
+                    <div className="lg:hidden px-4 py-3.5 flex flex-col gap-2.5"
                       style={{borderBottom:i<filtered.length-1?'1px solid #f1f5f9':'none'}}>
                       <div className="flex items-start justify-between gap-3">
                         {botBlock}
@@ -240,7 +225,7 @@ export default function ChatbotsPage() {
             <p className="text-xs mt-1" style={{color:'#94a3b8'}}>
               {form.payment_type==='cash_once'
                 ? "Date de départ, à titre indicatif."
-                : "Point de départ du cycle de facturation (30 jours pour un abonnement mensuel, 365 jours pour un cash annuel)."}
+                : "Date indicative de démarrage. Les cycles fixes commencent à la date du premier paiement : 30 jours en mensuel, 365 jours en annuel."}
             </p>
           </div>
           <div>

@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
+import { apiFetch, useSyncRefresh } from '@/lib/client-api';
 
 function BellIcon({ className }) {
   return (
@@ -15,7 +16,9 @@ function BellIcon({ className }) {
 export default function NotificationBell({ align = 'right' }) {
   const [items, setItems] = useState([]);
   const [open, setOpen] = useState(false);
+  const [markingKey, setMarkingKey] = useState('');
   const ref = useRef(null);
+  const panelId = useId();
 
   const load = async () => {
     try {
@@ -26,24 +29,40 @@ export default function NotificationBell({ align = 'right' }) {
     } catch {}
   };
 
+  useSyncRefresh(load);
   useEffect(() => {
     load();
-    const interval = setInterval(load, 5 * 60 * 1000);
-    return () => clearInterval(interval);
   }, []);
 
   useEffect(() => {
     const onClick = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const onKey = e => {
+      if (open && e.key === 'Escape') { setOpen(false); ref.current?.querySelector('button')?.focus(); }
+    };
     document.addEventListener('mousedown', onClick);
-    return () => document.removeEventListener('mousedown', onClick);
-  }, []);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onClick); document.removeEventListener('keydown', onKey); };
+  }, [open]);
 
-  const expiredCount = items.filter(i => i.status === 'expired').length;
-  const count = items.length;
+  const unread = items.filter(i => !i.is_read);
+  const expiredCount = unread.filter(i => i.status === 'expired').length;
+  const count = unread.length;
+  const markRead = async (event, item) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (item.is_read || markingKey) return;
+    setMarkingKey(item.notification_key);
+    try {
+      await apiFetch('/api/notifications', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        chatbot_id: item.chatbot_id, notif_type: item.notif_type, cycle_key: item.cycle_start || 'unstarted',
+      }) });
+      setItems(current => current.map(value => value.notification_key === item.notification_key ? { ...value, is_read: true } : value));
+    } finally { setMarkingKey(''); }
+  };
 
   return (
     <div className="relative" ref={ref}>
-      <button onClick={() => setOpen(o => !o)} aria-label="Notifications"
+      <button onClick={() => setOpen(o => !o)} aria-label="Notifications" aria-expanded={open} aria-controls={panelId}
         className="relative w-9 h-9 rounded-lg flex items-center justify-center transition-all"
         style={{ color: count > 0 ? '#fca5a5' : 'rgba(165,180,252,0.7)' }}
         onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.1)'; }}
@@ -58,28 +77,29 @@ export default function NotificationBell({ align = 'right' }) {
       </button>
 
       {open && (
-        <div className="rounded-2xl overflow-hidden z-50"
+        <div id={panelId} role="region" aria-label="Paiements et échéances" className="rounded-2xl overflow-hidden z-50 flex flex-col"
           style={{
             position: 'fixed',
             top: align === 'left' ? '70px' : '64px',
             ...(align === 'left' ? { left: '16px' } : { right: '12px' }),
             width: '340px', maxWidth: 'calc(100vw - 24px)',
+            maxHeight: 'calc(100dvh - 150px)',
             background: '#fff', border: '1px solid #e2e8f0', boxShadow: '0 20px 60px rgba(15,23,42,0.25)',
           }}>
           <div className="px-4 py-3" style={{ borderBottom: '1px solid #f1f5f9' }}>
-            <p className="text-sm font-bold" style={{ color: '#0f172a' }}>Abonnements à régler</p>
-            <p className="text-xs mt-0.5" style={{ color: '#94a3b8' }}>Tous les abonnements non payés</p>
+            <p className="text-sm font-bold" style={{ color: '#0f172a' }}>Paiements et échéances</p>
+            <p className="text-xs mt-0.5" style={{ color: '#94a3b8' }}>Impayés et échéances des 7 prochains jours</p>
           </div>
-          <div style={{ maxHeight: '360px', overflowY: 'auto' }}>
+          <div style={{ minHeight: 0, maxHeight: '360px', overflowY: 'auto', overscrollBehavior: 'contain' }}>
             {items.length === 0 ? (
               <p className="text-xs text-center py-8" style={{ color: '#94a3b8' }}>Tous les abonnements sont à jour 🎉</p>
             ) : items.map(it => (
-              <Link key={it.chatbot_id} href={`/clients/${it.client_id}`} onClick={() => setOpen(false)}
-                className="flex items-center justify-between gap-3 px-4 py-3 transition-colors"
+              <div key={it.notification_key} className="flex items-center gap-2 px-4 py-3 transition-colors"
                 style={{ borderBottom: '1px solid #f8fafc' }}
                 onMouseEnter={e => { e.currentTarget.style.background = '#f8fafc'; }}
                 onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}>
-                <div className="min-w-0">
+                <Link href={`/clients/${it.client_id}`} onClick={() => setOpen(false)} className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                <div className={it.is_read ? 'min-w-0 opacity-55' : 'min-w-0'}>
                   <p className="text-sm font-semibold truncate" style={{ color: '#0f172a' }}>{it.chatbot_name}</p>
                   <p className="text-xs truncate" style={{ color: '#94a3b8' }}>{it.client_name}</p>
                 </div>
@@ -92,7 +112,14 @@ export default function NotificationBell({ align = 'right' }) {
                     : it.status === 'unpaid' ? 'Non réglé'
                     : it.days === 0 ? "Aujourd'hui" : `Dans ${it.days}j`}
                 </span>
-              </Link>
+                </Link>
+                <button type="button" onClick={event => markRead(event, it)} disabled={it.is_read || markingKey === it.notification_key}
+                  aria-label={`Marquer ${it.chatbot_name} comme lue`} title={it.is_read ? 'Notification lue' : 'Marquer comme lue'}
+                  className="shrink-0 rounded-md px-2 py-1 text-xs font-semibold disabled:cursor-default"
+                  style={{ color: it.is_read ? '#94a3b8' : '#4f46e5', background: it.is_read ? 'transparent' : '#eef2ff' }}>
+                  {it.is_read ? 'Lue' : markingKey === it.notification_key ? '...' : 'Lire'}
+                </button>
+              </div>
             ))}
           </div>
         </div>
